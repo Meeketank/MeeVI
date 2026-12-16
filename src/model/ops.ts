@@ -1,4 +1,4 @@
-import type { Clip, ClipKind, Filter, MediaItem, Project, Track, TrackKind } from './types';
+import type { Blend, Clip, ClipKind, Filter, MediaItem, Project, Track, TrackKind } from './types';
 import { clipEnd, clipSourceLen, sourceSpan } from './time';
 
 let counter = 0;
@@ -279,4 +279,22 @@ export function removeRanges(p: Project, clipId: string, ranges: { start: number
     out = mid ? deleteClip(q, mid.id, true) : q;
   }
   return out;
+}
+
+/** Join clip b straight after clip a with a transition that blends the two. */
+export function joinClips(p: Project, aId: string, bId: string, type: string, dur: number): Project {
+  const a = getClip(p, aId), b = getClip(p, bId); if (!a || !b || a.id === b.id) return p;
+  const moved = moveClip(p, b.id, clipEnd(a), a.trackId), nb = getClip(moved, b.id)!;
+  return replaceClip(moved, { ...nb, transitionIn: type === 'None' ? undefined : { type, dur: Math.min(dur, nb.dur, a.dur) } });
+}
+
+/** Lay clip b over clip a on its own layer so the two pictures mix, starting together. */
+export function blendClips(p: Project, aId: string, bId: string, blend: Blend, opacity: number): Project {
+  const a = getClip(p, aId), b = getClip(p, bId); if (!a || !b || a.id === b.id) return p;
+  let q = p;
+  const hasLayer = (t: Track) => t.kind === 'overlay' && !q.clips.some((c) => c.trackId === t.id && c.id !== b.id && c.start < a.start + a.dur && clipEnd(c) > a.start);
+  let lane = q.tracks.find(hasLayer);
+  if (!lane) { q = addTrack(q, 'overlay'); lane = q.tracks.filter((t) => t.kind === 'overlay').pop()!; }
+  const nb: Clip = { ...b, trackId: lane.id, start: a.start, dur: Math.min(b.dur, a.dur), fit: 'cover', blend, opacity, transitionIn: undefined };
+  return replaceClip(q, nb);
 }

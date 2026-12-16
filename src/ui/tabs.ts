@@ -12,6 +12,8 @@ import { seekVideo } from '../engine/media';
 import { LAYOUTS, applyLayout, duration, removeRanges, replaceClip, getClip } from '../model/ops';
 import { beatMontage, callToAction, countdown, introTitle, lowerThird, slideshow } from '../model/templates';
 import { setKeyframe, sourceTime, clipEnd } from '../model/time';
+import { applyAfx, SPATIAL_LIST, type AudioFx, type Spatial } from '../engine/afx';
+import { mixOffline, loadAudio } from '../engine/audio';
 import { renderFrame, prepareFrame } from '../engine/render';
 import type { Clip } from '../model/types';
 
@@ -62,7 +64,22 @@ function audioTab(): HTMLElement {
     const b = new AudioBuffer({ length: r.audio.length, sampleRate: r.rate, numberOfChannels: 1 }); b.copyToChannel(r.audio as Float32Array<ArrayBuffer>, 0);
     await addBuf(b, `Voice ${text.value.slice(0, 18)}`, 'audio'); return 'Voice added to the audio track.';
   });
-  return h('div', { class: 'panel' }, h('h4', {}, 'Record'), h('div', { class: 'row2' }, rb('mic', '🎙 Voice-over'), rb('camera', '📷 Camera'), rb('screen', '🖥 Screen')), recStatus,
+  // direct file converter: no timeline needed
+  const cvMode = sel([...SPATIAL_LIST.filter(([v]) => v !== 'off'), ['slowed', 'Slowed and reverb'], ['nightcore', 'Nightcore (faster, higher)'], ['bass', 'Bass boosted']], '8d'), cvBass = h('input', { type: 'range', min: 0, max: 18, step: 1, value: 0 }), cvRev = h('input', { type: 'range', min: 0, max: 0.8, step: 0.02, value: 0.15 });
+  const convert = job('Choose a file and convert', [lab('Effect', cvMode), lab('Bass boost', cvBass), lab('Room reverb', cvRev), h('p', { class: 'hint' }, 'Pick any audio or video file. You get a .wav with the effect baked in. Use headphones for 8D and 16D.')], async (set) => {
+    const [f] = await pickFiles('audio/*,video/*', false); if (!f) throw new Error('No file chosen.');
+    set(0.1, 'Reading the file'); const dec = new AudioContext(); const src = await dec.decodeAudioData(await f.arrayBuffer()); void dec.close();
+    set(0.4, 'Applying the effect'); const m = cvMode.value, rate = m === 'slowed' ? 0.85 : m === 'nightcore' ? 1.25 : 1, len = src.duration / rate;
+    const ctx = new OfflineAudioContext(2, Math.ceil(len * src.sampleRate), src.sampleRate), node = ctx.createBufferSource(); node.buffer = src; node.playbackRate.value = rate;
+    const fx: Partial<AudioFx> = { spatial: ['8d', '16d', 'pan'].includes(m) ? (m as Spatial) : 'off', bass: Number(cvBass.value) + (m === 'bass' ? 10 : 0), reverb: Math.max(Number(cvRev.value), m === 'slowed' ? 0.4 : 0) };
+    applyAfx(ctx, node, fx, 0, 0, len).connect(ctx.destination); node.start(); const out = await ctx.startRendering();
+    download(toWav(out), `${f.name.replace(/\.[^.]+$/, '')}-${cvMode.value}.wav`); return 'Done. Your file was saved.';
+  });
+  const wavOut = job('Export timeline audio as .wav', [h('p', { class: 'hint' }, 'Mixes every audio clip with its effects and saves it. Handy for music and voice-over.')], async (set) => {
+    const total = duration(store.project); if (total <= 0) throw new Error('Add an audio or video clip first.');
+    set(0.2, 'Mixing'); await loadAudio(store.project, store.pool); const mix = await mixOffline(store.project, store.pool, total); download(toWav(mix), `${store.project.name}.wav`); return 'Saved.';
+  });
+  return h('div', { class: 'panel' }, h('h4', {}, 'Convert audio: 8D, 16D and more'), convert, h('h4', {}, 'Export audio only'), wavOut, h('h4', {}, 'Record'), h('div', { class: 'row2' }, rb('mic', '🎙 Voice-over'), rb('camera', '📷 Camera'), rb('screen', '🖥 Screen')), recStatus,
     h('h4', {}, 'Music (made on your device)'), lab('Length', len), songs, h('h4', {}, 'Sound effects'), sfx, h('h4', {}, 'Text to speech'), tts,
     h('h4', {}, 'Mix'), lab('Duck music under voice', (() => { const r = h('input', { type: 'range', min: 0, max: 0.9, step: 0.05, value: store.project.duck ?? 0 }); r.onchange = () => store.commit({ ...store.project, duck: Number(r.value) || undefined }); return r; })()),
     h('p', { class: 'hint' }, 'Music gets quieter whenever someone is talking. 0 turns it off.'));

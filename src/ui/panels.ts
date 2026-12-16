@@ -1,8 +1,8 @@
 import { store } from '../state';
 import { h, pickFiles } from './dom';
-import { addStickerClip, addTextClip, applyLayout, getClip, LAYOUTS, replaceClip, setClipProps } from '../model/ops';
-import { EMOJI, ILLUSTRATIONS, LOOKS, TEXT_PRESETS, TRANSITIONS } from '../model/presets';
-import type { Clip, TextStyle } from '../model/types';
+import { addStickerClip, addTextClip, applyLayout, blendClips, joinClips, getClip, LAYOUTS, replaceClip, setClipProps } from '../model/ops';
+import { EMOJI, ILLUSTRATIONS, BLENDS, LOOKS, TEXT_PRESETS, TRANSITIONS } from '../model/presets';
+import type { Blend, Clip, TextStyle } from '../model/types';
 import { filterCss } from '../engine/render';
 
 export interface Tab { id: string; icon: string; label: string; build: () => HTMLElement }
@@ -93,6 +93,24 @@ function layoutTab(): HTMLElement {
     h('div', { class: 'grid2' }, ...Object.entries(LAYOUTS).map(([n, l]) => h('button', { class: 'tile layout', onclick: () => go(n) }, h('div', { class: 'lay' }, ...l.cells.map((c) => h('i', { style: { left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%` } }))), n))));
 }
 
+function mergeTab(): HTMLElement {
+  const pair = () => {
+    const a = store.clip; if (!a || (a.kind !== 'video' && a.kind !== 'image')) { store.say('Select the first video on the timeline.'); return null; }
+    const b = store.project.clips.filter((c) => (c.kind === 'video' || c.kind === 'image') && c.id !== a.id && c.start >= a.start).sort((x, y) => x.start - y.start)[0];
+    if (!b) { store.say('Add a second video after the selected one first.'); return null; }
+    return { a, b };
+  };
+  const tr = h('select', {}, ...TRANSITIONS.filter((t) => t !== 'None').map((t) => h('option', { value: t }, t))), dur = h('input', { type: 'range', min: 0.2, max: 3, step: 0.1, value: 1 });
+  const bl = h('select', {}, ...BLENDS.map(([v, l]) => h('option', { value: v }, l))), op = h('input', { type: 'range', min: 0.1, max: 1, step: 0.05, value: 1 });
+  bl.value = 'screen';
+  return h('div', { class: 'panel' }, h('p', { class: 'hint' }, 'Select the first video. The next video after it on the timeline is the second one.'),
+    h('h4', {}, 'Join with an animation'), h('label', { class: 'field wide' }, h('span', {}, 'Animation'), tr), h('label', { class: 'field wide' }, h('span', {}, 'Length'), dur),
+    h('button', { class: 'btn primary', onclick: () => { const q = pair(); if (q) store.commit(joinClips(store.project, q.a.id, q.b.id, tr.value, Number(dur.value))); } }, 'Play one, then the other'),
+    h('h4', {}, 'Mix both pictures together'), h('label', { class: 'field wide' }, h('span', {}, 'Blend'), bl), h('label', { class: 'field wide' }, h('span', {}, 'Strength of the second'), op),
+    h('button', { class: 'btn primary', onclick: () => { const q = pair(); if (q) store.commit(blendClips(store.project, q.a.id, q.b.id, bl.value as Blend, Number(op.value))); } }, 'Layer the second over the first'),
+    h('p', { class: 'hint' }, 'For side by side, picture in picture and split screens, use the Layouts tab. Blend Screen or Lighten suits light effects, Multiply suits textures, Normal at half strength gives a double exposure.'));
+}
+
 export const baseTabs: Tab[] = [
   { id: 'media', icon: '🎞', label: 'Media', build: mediaTab },
   { id: 'text', icon: 'T', label: 'Text', build: textTab },
@@ -100,5 +118,6 @@ export const baseTabs: Tab[] = [
   { id: 'filters', icon: '🎨', label: 'Filters', build: filterTab },
   { id: 'transitions', icon: '⧓', label: 'Transitions', build: transitionTab },
   { id: 'layouts', icon: '▦', label: 'Layouts', build: layoutTab },
+  { id: 'merge', icon: '🔗', label: 'Merge', build: mergeTab },
 ];
 void getClip; void setClipProps;

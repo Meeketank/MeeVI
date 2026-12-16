@@ -47,7 +47,7 @@ export function mountApp(root: HTMLElement) {
     const m = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m) m.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'keys' }, ...rows.flatMap(([k, d]) => [h('kbd', {}, k), h('span', {}, d)])), h('button', { class: 'btn', onclick: () => m.remove() }, 'Close')));
     document.body.append(m);
   };
-  const top = h('header', { class: 'top' }, h('div', { class: 'logo' }, h('span', {}, 'M'), 'MeeVE'), name, aspect, undo, redo, status,
+  const top = h('header', { class: 'top' }, h('div', { class: 'logo' }, h('img', { src: '/icon.svg', alt: '', width: 30, height: 30 }), 'MeeVE'), name, aspect, undo, redo, status,
     h('span', { class: 'sp' }), h('button', { class: 'btn', title: 'Scrolling script with camera recording', onclick: openTeleprompter }, 'Teleprompter'), h('button', { class: 'tbtn', title: 'Keyboard shortcuts', onclick: shortcuts }, '?'), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
 
   const tabBar = h('nav', { class: 'tabs' }), panel = h('div', { class: 'left' });

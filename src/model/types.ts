@@ -53,6 +53,7 @@ export interface Clip {
   shadow: { blur: number; x: number; y: number; color: string } | null;
   animIn: Anim | null; animOut: Anim | null; animLoop: Anim | null;
   fx: Fx[];
+  afx?: Partial<import('../engine/afx').AudioFx>; // audio effects: 8D/16D, bass, treble, reverb
   bgFill: 'none' | 'blur';        // blurred copy behind a clip that does not fill the frame
 }
 

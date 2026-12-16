@@ -4,6 +4,7 @@ import { icon } from './icons';
 import { deleteClip, duplicateClip, freezeFrame, replaceClip, setSpeed, splitClip, toggleReverse, uid } from '../model/ops';
 import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
+import { SPATIAL_LIST, type AudioFx, type Spatial } from '../engine/afx';
 import { ANIMS_IN, ANIMS_LOOP, ANIMS_OUT, BLENDS, FONTS, FX_LIST, LOOKS, SHAPES, TEXT_ANIMS, TRANSITIONS } from '../model/presets';
 
 const edit = (f: (c: Clip) => Clip) => { const c = store.clip; if (!c) return; store.begin(); store.live(replaceClip(store.project, f(c))); };
@@ -42,6 +43,15 @@ function check(label: string, get: (c: Clip) => boolean, set: (c: Clip, v: boole
 const act = (t: string, f: () => void, cls = '', ic = '') => h('button', { class: `btn ${cls}`, onclick: f }, ic ? icon(ic, 14) : null, t);
 const section = (title: string, ...kids: (Node | null)[]) => h('details', { class: 'sec', open: true }, h('summary', {}, title), ...kids.filter(Boolean) as Node[]);
 
+function afxSection(c: Clip) {
+  const set = (patch: Partial<AudioFx>) => store.commit(replaceClip(store.project, { ...c, afx: { ...c.afx, ...patch } }));
+  const num = (label: string, k: 'bass' | 'treble' | 'reverb', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
+  const mode = h('select', { onchange: (e: Event) => set({ spatial: (e.target as HTMLSelectElement).value as Spatial }) }, ...SPATIAL_LIST.map(([v, l]) => h('option', { value: v, selected: v === (c.afx?.spatial ?? 'off') }, l)));
+  return section('Audio effects', field('Spatial', mode), c.afx?.spatial && c.afx.spatial !== 'off' ? plain('Seconds per circle', (x) => x.afx?.period || 0, (x, v) => ({ ...x, afx: { ...x.afx, period: v } }), 0, 20, 0.5, 's') : null,
+    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02),
+    h('p', { class: 'hint' }, '8D and 16D need headphones. 0 seconds per circle uses the default speed. Plays in the preview and in the export.'));
+}
+
 export function buildInspector(): HTMLElement {
   const root = h('div', { class: 'inspector' });
   const render = () => {
@@ -74,6 +84,7 @@ export function buildInspector(): HTMLElement {
       kids.push(section('Green screen', check('Remove a colour', (x) => !!x.chroma, (x, v) => ({ ...x, chroma: v ? { color: '#00ff00', tol: 0.35 } : null })), c.chroma ? h('label', { class: 'field' }, h('span', {}, 'Colour'), h('input', { type: 'color', value: c.chroma.color, oninput: (e: Event) => edit((x) => ({ ...x, chroma: { ...x.chroma!, color: (e.target as HTMLInputElement).value } })), onchange: done })) : null, c.chroma ? plain('Strength', (x) => x.chroma!.tol, (x, v) => ({ ...x, chroma: { ...x.chroma!, tol: v } }), 0.05, 0.9, 0.01) : null));
       kids.push(section('Transition in', h('div', { class: 'chips' }, ...TRANSITIONS.map((t) => h('button', { class: `chip ${(c.transitionIn?.type ?? 'None') === t ? 'on' : ''}`, onclick: () => store.commit(replaceClip(store.project, { ...c, transitionIn: t === 'None' ? undefined : { type: t, dur: c.transitionIn?.dur ?? 0.6 } })) }, t))), c.transitionIn ? plain('Length', (x) => x.transitionIn?.dur ?? 0.6, (x, v) => ({ ...x, transitionIn: { type: x.transitionIn!.type, dur: Math.min(v, x.dur) } }), 0.1, 2, 0.05, 's') : null));
     }
+    if (audible) kids.push(afxSection(c));
     if (c.kind === 'video' || c.kind === 'audio') kids.push(speedSection(c));
     if (audible) kids.push(section('Audio', plain('Volume', (x) => x.volume, (x, v) => ({ ...x, volume: v }), 0, 3, 0.01), plain('Fade in', (x) => x.fadeIn, (x, v) => ({ ...x, fadeIn: v }), 0, 5, 0.1, 's'), plain('Fade out', (x) => x.fadeOut, (x, v) => ({ ...x, fadeOut: v }), 0, 5, 0.1, 's'), check('Mute', (x) => x.muted, (x, v) => ({ ...x, muted: v })), check('Reduce noise (hum and hiss filter)', (x) => x.denoise, (x, v) => ({ ...x, denoise: v }))));
     if (c.kind === 'image' || c.kind === 'text' || c.kind === 'sticker') kids.push(section('Duration', plain('Seconds', (x) => x.dur, (x, v) => ({ ...x, dur: v }), 0.2, 30, 0.1, 's')));
