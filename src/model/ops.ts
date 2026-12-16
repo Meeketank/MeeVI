@@ -313,3 +313,11 @@ export function extractAudio(p: Project, id: string): Project {
   const a = newClip(track.id, 'audio', freeStart(p, track.id, c.dur, c.start), c.dur, { mediaId: c.mediaId, in: c.in, speed: c.speed, speedCurve: c.speedCurve, reverse: c.reverse, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, denoise: c.denoise, afx: c.afx });
   return replaceClip(setClips(p, [...p.clips, a]), { ...c, muted: true });
 }
+
+export function deleteClips(p: Project, ids: string[], ripple = false): Project { return ids.reduce((q, id) => deleteClip(q, id, ripple), p); }
+
+/** Set several clips to given start times at once (group drag). Nothing is allowed to go before 0. */
+export function setStarts(p: Project, starts: Record<string, number>): Project {
+  const low = Math.min(0, ...Object.values(starts)), shift = -low;
+  return setClips(p, p.clips.map((c) => (c.id in starts ? { ...c, start: starts[c.id] + shift } : c)));
+}

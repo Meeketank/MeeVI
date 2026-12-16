@@ -6,7 +6,7 @@ import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
 import { parseCube } from '../engine/lut';
 import { pickFiles } from './dom';
-import { SPATIAL_LIST, type AudioFx, type Spatial } from '../engine/afx';
+import { SPATIAL_LIST, VOICE_ENHANCE, type AudioFx, type Spatial } from '../engine/afx';
 import { ANIMS_IN, ANIMS_LOOP, ANIMS_OUT, BLENDS, FONTS, FX_LIST, LOOKS, SHAPES, TEXT_ANIMS, TRANSITIONS } from '../model/presets';
 
 const edit = (f: (c: Clip) => Clip) => { const c = store.clip; if (!c) return; store.begin(); store.live(replaceClip(store.project, f(c))); };
@@ -59,10 +59,10 @@ function lutSection(c: Clip) {
 
 function afxSection(c: Clip) {
   const set = (patch: Partial<AudioFx>) => store.commit(replaceClip(store.project, { ...c, afx: { ...c.afx, ...patch } }));
-  const num = (label: string, k: 'bass' | 'treble' | 'reverb', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
+  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
   const mode = h('select', { onchange: (e: Event) => set({ spatial: (e.target as HTMLSelectElement).value as Spatial }) }, ...SPATIAL_LIST.map(([v, l]) => h('option', { value: v, selected: v === (c.afx?.spatial ?? 'off') }, l)));
   return section('Audio effects', field('Spatial', mode), c.afx?.spatial && c.afx.spatial !== 'off' ? plain('Seconds per circle', (x) => x.afx?.period || 0, (x, v) => ({ ...x, afx: { ...x.afx, period: v } }), 0, 20, 0.5, 's') : null,
-    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02),
+    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
     h('p', { class: 'hint' }, '8D and 16D need headphones. 0 seconds per circle uses the default speed. Plays in the preview and in the export.'));
 }
 
@@ -120,6 +120,8 @@ export function buildInspector(): HTMLElement {
       h('div', { class: 'row2' }, col('Colour', 'color', s.color), col('Outline', 'stroke', s.stroke)), plain('Outline width', (x) => x.text!.strokeW, (x, v) => ({ ...x, text: { ...x.text!, strokeW: v } }), 0, 0.03, 0.001),
       field('Box', h('input', { type: 'color', value: /^#/.test(s.bg) ? s.bg : '#000000', oninput: (e: Event) => upd({ bg: (e.target as HTMLInputElement).value }), onchange: done }), h('button', { class: 'btn small', onclick: () => upd({ bg: '' }, true) }, 'None')),
       h('div', { class: 'row2' }, check('Bold', (x) => x.text!.bold, (x, v) => ({ ...x, text: { ...x.text!, bold: v } })), check('Italic', (x) => x.text!.italic, (x, v) => ({ ...x, text: { ...x.text!, italic: v } })), check('Shadow', (x) => x.text!.shadow, (x, v) => ({ ...x, text: { ...x.text!, shadow: v } }))),
+      plain('Letter spacing', (x) => x.text!.spacing ?? 0, (x, v) => ({ ...x, text: { ...x.text!, spacing: v } }), -0.1, 0.6, 0.01), plain('Line height', (x) => x.text!.lineHeight ?? 1.25, (x, v) => ({ ...x, text: { ...x.text!, lineHeight: v } }), 0.8, 2, 0.05),
+      check('ALL CAPS', (x) => !!x.text!.upper, (x, v) => ({ ...x, text: { ...x.text!, upper: v } })),
       h('div', { class: 'chips' }, ...(['left', 'center', 'right'] as const).map((a) => h('button', { class: `chip ${s.align === a ? 'on' : ''}`, onclick: () => upd({ align: a }, true) }, a))),
       field('Animation', anims));
   }
@@ -155,9 +157,9 @@ export function buildInspector(): HTMLElement {
   }
 
   function filterSection(c: Clip) {
-    const f = (k: keyof Filter, label: string, min: number, max: number, step: number) => plain(label, (x) => x.filter[k] as number, (x, v) => ({ ...x, filter: { ...x.filter, [k]: v, preset: '' } }), min, max, step);
+    const f = (k: keyof Filter, label: string, min: number, max: number, step: number) => plain(label, (x) => (x.filter[k] as number) ?? 0, (x, v) => ({ ...x, filter: { ...x.filter, [k]: v, preset: '' } }), min, max, step);
     return section('Colour and effects', h('div', { class: 'chips' }, ...Object.keys(LOOKS).map((n) => h('button', { class: `chip ${c.filter.preset === n ? 'on' : ''}`, onclick: () => applyLook(n) }, n))),
-      f('brightness', 'Brightness', 0, 2, 0.01), f('contrast', 'Contrast', 0, 2.5, 0.01), f('saturation', 'Saturation', 0, 3, 0.01), f('hue', 'Hue', -180, 180, 1), f('temperature', 'Temperature', -1, 1, 0.01), f('vignette', 'Vignette', 0, 1, 0.01), f('blur', 'Blur', 0, 20, 0.5), f('sepia', 'Sepia', 0, 1, 0.01), f('gray', 'Black and white', 0, 1, 0.01));
+      f('brightness', 'Brightness', 0, 2, 0.01), f('contrast', 'Contrast', 0, 2.5, 0.01), f('saturation', 'Saturation', 0, 3, 0.01), f('hue', 'Hue', -180, 180, 1), f('temperature', 'Temperature', -1, 1, 0.01), f('tint', 'Tint', -1, 1, 0.01), f('fade', 'Fade (lift blacks)', 0, 1, 0.01), f('vignette', 'Vignette', 0, 1, 0.01), f('blur', 'Blur', 0, 20, 0.5), f('sepia', 'Sepia', 0, 1, 0.01), f('gray', 'Black and white', 0, 1, 0.01));
   }
   function maskSection(c: Clip) {
     const add = (type: 'blur' | 'mosaic') => store.commit(replaceClip(store.project, { ...c, masks: [...c.masks, { id: uid('k'), type, x: 0.35, y: 0.35, w: 0.3, h: 0.2, amount: 0.6 }] }));

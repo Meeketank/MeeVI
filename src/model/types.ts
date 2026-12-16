@@ -9,6 +9,7 @@ export interface SpeedPoint { t: number; v: number } // t 0..1 of the clip, v sp
 export interface Filter {
   brightness: number; contrast: number; saturation: number; hue: number;
   blur: number; sepia: number; gray: number; temperature: number; vignette: number;
+  tint?: number; fade?: number; // green to magenta, lifted blacks
   preset: string; // name of a built-in look, '' for none
 }
 export interface Mask { id: string; type: 'blur' | 'mosaic'; x: number; y: number; w: number; h: number; amount: number }
@@ -20,6 +21,7 @@ export interface Transition { type: string; dur: number }
 
 export interface TextStyle {
   text: string; font: string; size: number; color: string; bold: boolean; italic: boolean;
+  spacing?: number; lineHeight?: number; upper?: boolean; // letter spacing in em, line height multiplier, ALL CAPS
   align: 'left' | 'center' | 'right'; stroke: string; strokeW: number; bg: string;
   shadow: boolean; anim: string; // in/out animation preset name
   hl?: { from: number; to: number; color: string }; // highlighted character range (karaoke captions)

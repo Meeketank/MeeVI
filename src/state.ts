@@ -14,6 +14,8 @@ class Store {
   pool = new MediaPool();
   selected: string | null = null;
   clipboard: Clip | null = null;
+  multi = new Set<string>(); // extra clips picked with Shift or Ctrl click
+  snapOn = true;
   playhead = 0;
   playing = false;
   zoom = 80;                // pixels per second

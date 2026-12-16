@@ -79,7 +79,7 @@ function audioTab(): HTMLElement {
     const total = duration(store.project); if (total <= 0) throw new Error('Add an audio or video clip first.');
     set(0.2, 'Mixing'); await loadAudio(store.project, store.pool); const mix = await mixOffline(store.project, store.pool, total); download(toWav(mix), `${store.project.name}.wav`); return 'Saved.';
   });
-  return h('div', { class: 'panel' }, h('h4', {}, 'Convert audio: 8D, 16D and more'), convert, h('h4', {}, 'Export audio only'), wavOut, h('h4', {}, 'Record'), h('div', { class: 'row2' }, rb('mic', '🎙 Voice-over'), rb('camera', '📷 Camera'), rb('screen', '🖥 Screen')), recStatus,
+  return h('div', { class: 'panel' }, h('h4', {}, 'Convert audio: 8D, 16D and more'), convert, h('h4', {}, 'Export audio only'), wavOut, h('h4', {}, 'Record'), h('div', { class: 'row2' }, rb('mic', 'Voice-over'), rb('camera', 'Camera'), rb('screen', 'Screen')), recStatus,
     h('h4', {}, 'Music (made on your device)'), lab('Length', len), songs, h('h4', {}, 'Sound effects'), sfx, h('h4', {}, 'Text to speech'), tts,
     h('h4', {}, 'Mix'), lab('Duck music under voice', (() => { const r = h('input', { type: 'range', min: 0, max: 0.9, step: 0.05, value: store.project.duck ?? 0 }); r.onchange = () => store.commit({ ...store.project, duck: Number(r.value) || undefined }); return r; })()),
     h('p', { class: 'hint' }, 'Music gets quieter whenever someone is talking. 0 turns it off.'));

@@ -1,10 +1,10 @@
 /** Per-clip audio effects: 8D and 16D spatial orbit, bass and treble, room reverb. Also used by the standalone file converter. */
 export type Spatial = 'off' | '8d' | '16d' | 'pan';
-export interface AudioFx { spatial: Spatial; period: number; bass: number; treble: number; reverb: number }
-export const NO_AFX: AudioFx = { spatial: 'off', period: 0, bass: 0, treble: 0, reverb: 0 };
+export interface AudioFx { spatial: Spatial; period: number; bass: number; mid: number; treble: number; reverb: number; comp: number }
+export const NO_AFX: AudioFx = { spatial: 'off', period: 0, bass: 0, mid: 0, treble: 0, reverb: 0, comp: 0 };
 export const SPATIAL_LIST: [Spatial, string][] = [['off', 'Off'], ['8d', '8D (sound circles your head)'], ['16d', '16D (faster, with height and distance)'], ['pan', 'Left and right sweep']];
 const DEFAULT_PERIOD: Record<Spatial, number> = { off: 0, '8d': 8, '16d': 4, pan: 6 };
-export const isAfx = (f?: Partial<AudioFx>) => !!f && (f.spatial !== undefined && f.spatial !== 'off' || !!f.bass || !!f.treble || !!f.reverb);
+export const isAfx = (f?: Partial<AudioFx>) => !!f && (f.spatial !== undefined && f.spatial !== 'off' || !!f.bass || !!f.mid || !!f.treble || !!f.reverb || !!f.comp);
 
 /** Where the sound sits at time t (seconds) as x (right), y (up), z (front). Head is at the origin. */
 export function orbit(mode: Spatial, period: number, t: number): { x: number; y: number; z: number } {
@@ -28,7 +28,9 @@ export function applyAfx(ctx: BaseAudioContext, input: AudioNode, fx: Partial<Au
   if (!isAfx(fx)) return input;
   let tail = input;
   if (fx!.bass) { const f = ctx.createBiquadFilter(); f.type = 'lowshelf'; f.frequency.value = 140; f.gain.value = fx!.bass; tail.connect(f); tail = f; }
+  if (fx!.mid) { const f = ctx.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = 2500; f.Q.value = 0.9; f.gain.value = fx!.mid; tail.connect(f); tail = f; }
   if (fx!.treble) { const f = ctx.createBiquadFilter(); f.type = 'highshelf'; f.frequency.value = 4000; f.gain.value = fx!.treble; tail.connect(f); tail = f; }
+  if (fx!.comp) { const k = ctx.createDynamicsCompressor(); k.threshold.value = -12 - fx!.comp * 24; k.ratio.value = 2 + fx!.comp * 10; k.attack.value = 0.005; k.release.value = 0.2; const mk = ctx.createGain(); mk.gain.value = 1 + fx!.comp * 0.8; tail.connect(k); k.connect(mk); tail = mk; }
   if (fx!.reverb) {
     const conv = ctx.createConvolver(); conv.buffer = impulse(ctx, 2.2); const wet = ctx.createGain(), dry = ctx.createGain(), sum = ctx.createGain();
     wet.gain.value = fx!.reverb; dry.gain.value = 1 - fx!.reverb * 0.4; tail.connect(dry); tail.connect(conv); conv.connect(wet); dry.connect(sum); wet.connect(sum); tail = sum;
@@ -46,3 +48,6 @@ export function applyAfx(ctx: BaseAudioContext, input: AudioNode, fx: Partial<Au
   }
   return tail;
 }
+
+/** One-tap fix for talking: cuts rumble, adds clarity, evens out loud and quiet words. */
+export const VOICE_ENHANCE: Partial<AudioFx> = { bass: -2, mid: 3, treble: 2, comp: 0.5 };

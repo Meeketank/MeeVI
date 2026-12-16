@@ -36,7 +36,7 @@ export async function showHome(splash = false) {
   if (cur.clips.length) { const thumb = await snapshot(cur); await saveProject({ ...cur, thumb: thumb ?? cur.thumb }).catch(() => undefined); }
   const list = (await listProjects().catch(() => [] as Project[])).filter((p) => p.clips.length);
 
-  const startNew = (aspect: string) => { store.pool.files.clear(); store.setProject(newProject('Untitled', aspect)); store.tab = 'media'; store.emit(); enterEditor(); };
+  const startNew = (aspect: string, tab = 'media') => { store.pool.files.clear(); store.setProject(newProject('Untitled', aspect)); store.tab = tab; store.emit(); enterEditor(); };
   const fromVideos = async () => {
     const files = await pickFiles('video/*,image/*,audio/*'); if (!files.length) return;
     store.pool.files.clear(); store.setProject(newProject('Untitled', '9:16')); enterEditor();
@@ -51,6 +51,9 @@ export async function showHome(splash = false) {
     return h('button', { class: 'ratio', onclick: () => startNew(k) }, h('i', { style: { width: `${w}px`, height: `${hh}px` } }), h('b', {}, k), h('small', {}, a.label.slice(k.length + 1)));
   });
 
+  const quick = ([['templates', 'Templates', 'Titles, slideshows, countdowns'], ['ai', 'Auto captions', 'Speech to text on your device'], ['audio', '8D and 16D audio', 'Convert any sound file'], ['audio', 'Record', 'Voice-over, camera, screen']] as const).map(([tab, t, d]) =>
+    h('button', { class: 'quick', onclick: () => startNew('9:16', tab) }, h('b', {}, t), h('small', {}, d)));
+
   const card = (p: Project) => {
     const media = h('div', { class: 'thumb' }, p.thumb ? h('img', { src: p.thumb, alt: '' }) : h('span', {}, '▶'));
     const del = h('button', { class: 'btn small danger', onclick: async (e: Event) => { e.stopPropagation(); const b = e.currentTarget as HTMLButtonElement; if (b.dataset.sure) { await deleteProject(p.id); b.closest('.recent')?.remove(); if (!root?.querySelector('.recent')) root?.querySelector('.recents')?.remove(); } else { b.dataset.sure = '1'; b.textContent = 'Sure?'; setTimeout(() => { b.textContent = 'Delete'; delete b.dataset.sure; }, 2500); } } }, 'Delete');
@@ -64,6 +67,7 @@ export async function showHome(splash = false) {
 
   root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
     h('div', { class: 'home-in' }, hero,
+      h('section', {}, h('h3', {}, 'Start with a tool'), h('div', { class: 'quick-grid' }, ...quick)),
       h('section', {}, h('h3', {}, 'Choose a canvas'), h('div', { class: 'ratios' }, ...aspects)),
       list.length ? h('section', { class: 'recents' }, h('h3', {}, 'Your past edits'), h('div', { class: 'recent-grid' }, ...list.map(card))) : h('section', {}, h('h3', {}, 'Your past edits'), h('p', { class: 'hint' }, 'Nothing yet. Edits save in this browser automatically, so they show up here next time.')),
       h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meeve project file'),

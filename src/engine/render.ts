@@ -99,7 +99,7 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
   const fs = s.size * p.h;
   ctx.save();
   const sc = propAt(c, 'scale', local);
-  let ox = 0, oy = 0, ps = 1, alpha = 1, shown = s.text;
+  let ox = 0, oy = 0, ps = 1, alpha = 1, shown = s.upper ? s.text.toUpperCase() : s.text;
   if (a === 'fade') alpha = inP * outP;
   else if (a === 'pop') ps = easeOutBack(inP);
   else if (a === 'zoom') { ps = 0.4 + 0.6 * inP; alpha = inP; }
@@ -107,16 +107,17 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
   else if (a === 'slide down') { oy = -(1 - inP) * fs * 2; alpha = inP; }
   else if (a === 'slide left') { ox = (1 - inP) * p.w * 0.3; alpha = inP; }
   else if (a === 'bounce') oy = -Math.abs(Math.sin(Math.min(local, 1) * Math.PI * 3)) * fs * 0.6 * (1 - Math.min(local, 1));
-  else if (a === 'typewriter') shown = s.text.slice(0, Math.ceil(s.text.length * Math.min(1, local / Math.max(0.3, Math.min(c.dur * 0.7, s.text.length * 0.06)))));
+  else if (a === 'typewriter') shown = shown.slice(0, Math.ceil(shown.length * Math.min(1, local / Math.max(0.3, Math.min(c.dur * 0.7, s.text.length * 0.06)))));
   else if (a === 'blur in') { ctx.filter = `blur(${(1 - inP) * 12}px)`; alpha = inP; }
   ctx.globalAlpha = alpha;
   ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2 + ox, p.h / 2 + propAt(c, 'y', local) * p.h / 2 + oy);
   ctx.rotate((propAt(c, 'rotation', local) * Math.PI) / 180);
   ctx.scale(sc * ps, sc * ps);
   ctx.font = `${s.italic ? 'italic ' : ''}${s.bold ? '700 ' : '400 '}${fs}px ${s.font}`;
+  if (s.spacing) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${s.spacing * fs}px`;
   ctx.textAlign = s.align; ctx.textBaseline = 'middle';
   const maxW = p.w * 0.9, words = shown.split(/\n/).flatMap((ln) => wrap(ctx, ln, maxW));
-  const lh = fs * 1.25, top = (-(words.length - 1) * lh) / 2;
+  const lh = fs * (s.lineHeight ?? 1.25), top = (-(words.length - 1) * lh) / 2;
   const xAnchor = s.align === 'left' ? -maxW / 2 : s.align === 'right' ? maxW / 2 : 0;
   if (s.bg) {
     const mw = Math.max(...words.map((w) => ctx.measureText(w).width), 1), pad = fs * 0.3;
@@ -210,6 +211,8 @@ export function drawLayer(p: Project, pool: MediaPool, c: Clip, t: number, key =
   if (c.kind === 'video' || c.kind === 'image') {
     const f = c.filter;
     if (f.temperature) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = f.temperature > 0 ? `rgba(255,150,40,${Math.abs(f.temperature) * 0.18})` : `rgba(60,140,255,${Math.abs(f.temperature) * 0.18})`; ctx.fillRect(0, 0, p.w, p.h); }
+    if (f.tint) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = f.tint > 0 ? `rgba(220,60,200,${f.tint * 0.14})` : `rgba(60,200,90,${-f.tint * 0.14})`; ctx.fillRect(0, 0, p.w, p.h); }
+    if (f.fade) { ctx.globalCompositeOperation = 'lighten'; ctx.fillStyle = `rgba(120,120,130,${f.fade * 0.35})`; ctx.fillRect(0, 0, p.w, p.h); }
     if (f.vignette) {
       ctx.globalCompositeOperation = 'source-atop';
       const g = ctx.createRadialGradient(p.w / 2, p.h / 2, Math.min(p.w, p.h) * 0.3, p.w / 2, p.h / 2, Math.hypot(p.w, p.h) * 0.55);

@@ -19,7 +19,7 @@ export function introTitle(p: Project, title: string, sub = ''): Project {
 /** Name tag in the lower left that slides in and out. */
 export function lowerThird(p: Project, name: string, role: string, start: number): Project {
   let out = txt(p, name, start, 4, { size: 0.045, color: '#111111', bold: true, bg: '#ffffff', stroke: '', strokeW: 0, shadow: false, align: 'left' }, { x: -0.3, y: 0.55, animIn: { type: 'Slide left', dur: 0.45 }, animOut: { type: 'Slide right', dur: 0.4 } });
-  if (role) out = txt(out, role, start + 0.15, 3.85, { size: 0.032, color: '#ffffff', bold: false, bg: '#7c5cff', stroke: '', strokeW: 0, shadow: false, align: 'left' }, { x: -0.3, y: 0.62, animIn: { type: 'Slide left', dur: 0.45 }, animOut: { type: 'Slide right', dur: 0.4 } });
+  if (role) out = txt(out, role, start + 0.15, 3.85, { size: 0.032, color: '#ffffff', bold: false, bg: '#3d6aa3', stroke: '', strokeW: 0, shadow: false, align: 'left' }, { x: -0.3, y: 0.62, animIn: { type: 'Slide left', dur: 0.45 }, animOut: { type: 'Slide right', dur: 0.4 } });
   return out;
 }
 
@@ -49,7 +49,7 @@ export function callToAction(p: Project, text = 'Follow for more'): Project {
 
 export function countdown(p: Project, from = 3, at = 0): Project {
   let out = p;
-  for (let i = 0; i < from; i++) out = txt(out, String(from - i), at + i, 1, { size: 0.35, color: '#ffffff', bold: true, stroke: '#7c5cff', strokeW: 0.02, anim: 'pop' }, { animOut: { type: 'Zoom in', dur: 0.3 } });
+  for (let i = 0; i < from; i++) out = txt(out, String(from - i), at + i, 1, { size: 0.35, color: '#ffffff', bold: true, stroke: '#3d6aa3', strokeW: 0.02, anim: 'pop' }, { animOut: { type: 'Zoom in', dur: 0.3 } });
   return out;
 }
 

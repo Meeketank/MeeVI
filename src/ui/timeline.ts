@@ -1,6 +1,7 @@
+import { icon } from './icons';
 import { store } from '../state';
 import { h, fmt } from './dom';
-import { addTrack, clipsOn, duration, moveClip, snap, snapPoints, trimClip, trackOf } from '../model/ops';
+import { addTrack, clipsOn, deleteClips, duplicateClip, duration, moveClip, setStarts, snap, snapPoints, splitClip, trimClip, trackOf } from '../model/ops';
 import { clipEnd } from '../model/time';
 import type { Clip, Track } from '../model/types';
 
@@ -17,13 +18,22 @@ export function buildTimeline(): HTMLElement {
   const render = () => {
     const p = store.project, z = store.zoom, total = Math.max(duration(p) + 5, 20);
     const width = total * z;
+    const ids = () => [...new Set([...(store.selected ? [store.selected] : []), ...store.multi])];
+    const addLayer = h('select', { class: 'mini', title: 'Add a layer', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; (e.target as HTMLSelectElement).value = ''; if (v) store.commit(addTrack(store.project, v as never)); } },
+      h('option', { value: '' }, 'Add layer'), ...(['overlay', 'video', 'text', 'sticker', 'audio', 'music'] as const).map((k) => h('option', { value: k }, k[0].toUpperCase() + k.slice(1))));
+    const zoom = h('input', { type: 'range', class: 'zoom', min: 10, max: 600, step: 1, value: z, title: 'Zoom', oninput: (e: Event) => { store.zoom = Number((e.target as HTMLInputElement).value); store.emit(); } });
     bar.replaceChildren(
       h('span', { class: 'time', id: 'tl-time' }, `${fmt(store.playhead)} / ${fmt(duration(p))}`),
-      btn('−', 'Zoom out (-)', () => { store.zoom = Math.max(10, z / 1.4); store.emit(); }),
-      btn('+', 'Zoom in', () => { store.zoom = Math.min(600, z * 1.4); store.emit(); }),
+      tool('split', 'Split at playhead (S)', () => { const c = store.clip; if (c) store.commit(splitClip(store.project, c.id, store.playhead)); }),
+      tool('copy', 'Duplicate (Ctrl+D)', () => { const c = store.clip; if (c) store.commit(duplicateClip(store.project, c.id)); }),
+      tool('trash', 'Delete selected (Delete)', () => { const l = ids(); if (l.length) { store.multi.clear(); store.commit(deleteClips(store.project, l)); } }),
+      h('span', { class: 'sep' }),
+      h('button', { class: `tbtn tog ${store.snapOn ? 'on' : ''}`, title: 'Snap clips to edges, the playhead and markers', onclick: () => { store.snapOn = !store.snapOn; store.emit(); } }, 'Snap'),
+      btn('Marker', 'Add a marker at the playhead (M)', () => store.commit({ ...p, markers: [...p.markers, store.playhead].sort((a, b) => a - b) })),
+      addLayer, h('span', { class: 'sp' }),
       btn('Fit', 'Fit the whole timeline', () => { store.zoom = Math.max(10, (scroll.clientWidth - LABEL_W - 20) / Math.max(1, duration(p))); store.emit(); }),
-      btn('Add track', 'Add a layer', () => { const k = prompt('Layer type: video, overlay, text, sticker, audio, music', 'overlay') as never; if (k && ['video', 'overlay', 'text', 'sticker', 'audio', 'music'].includes(k)) store.commit(addTrack(p, k)); }),
-      btn('Marker', 'Add a beat marker at the playhead (M)', () => store.commit({ ...p, markers: [...p.markers, store.playhead].sort((a, b) => a - b) })),
+      btn('−', 'Zoom out (-)', () => { store.zoom = Math.max(10, z / 1.4); store.emit(); }), zoom,
+      btn('+', 'Zoom in', () => { store.zoom = Math.min(600, z * 1.4); store.emit(); }),
     );
     const ruler = h('div', { class: 'ruler', style: { width: `${width}px`, marginLeft: `${LABEL_W}px` } });
     const step = z > 200 ? 0.5 : z > 90 ? 1 : z > 40 ? 2 : z > 20 ? 5 : 10;
@@ -44,8 +54,8 @@ export function buildTimeline(): HTMLElement {
     const row = h('div', { class: `row ${t.hidden ? 'off' : ''}`, 'data-track': t.id, style: { height: `${ROW_H(t)}px` } });
     const label = h('div', { class: 'row-label' },
       h('i', { class: `dot k-${t.kind}` }), h('span', { class: 'rn' }, t.name),
-      h('button', { title: t.kind === 'audio' || t.kind === 'music' ? 'Mute track' : 'Hide track', class: t.muted || t.hidden ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? (t.kind === 'audio' || t.kind === 'music' ? { ...x, muted: !x.muted } : { ...x, hidden: !x.hidden }) : x)) }) }, t.kind === 'audio' || t.kind === 'music' ? '🔇' : '👁'),
-      h('button', { title: 'Lock track', class: t.locked ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? { ...x, locked: !x.locked } : x)) }) }, '🔒'));
+      h('button', { title: t.kind === 'audio' || t.kind === 'music' ? 'Mute track' : 'Hide track', class: t.muted || t.hidden ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? (t.kind === 'audio' || t.kind === 'music' ? { ...x, muted: !x.muted } : { ...x, hidden: !x.hidden }) : x)) }) }, t.kind === 'audio' || t.kind === 'music' ? icon('mute', 13) : icon('eye', 13)),
+      h('button', { title: 'Lock track', class: t.locked ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? { ...x, locked: !x.locked } : x)) }) }, icon('lock', 13)));
     const lane = h('div', { class: 'lane', style: { width: `${width}px` } });
     lane.onpointerdown = (e) => { if (e.target === lane) { store.select(null); } };
     for (const c of clipsOn(store.project, t.id)) lane.append(clipEl(c, t, z));
@@ -56,19 +66,23 @@ export function buildTimeline(): HTMLElement {
   function clipEl(c: Clip, t: Track, z: number) {
     const m = store.project.media.find((x) => x.id === c.mediaId);
     const label = c.kind === 'text' ? c.text?.text ?? '' : c.kind === 'sticker' ? (c.emoji?.startsWith('svg:') ? c.emoji.slice(4) : c.emoji ?? '') : m?.name ?? c.kind;
-    const el = h('div', { class: `clip ${c.kind} ${store.selected === c.id ? 'sel' : ''}`, 'data-id': c.id, style: { left: `${c.start * z}px`, width: `${Math.max(6, c.dur * z)}px`, background: COLORS[c.kind === 'audio' && t.kind === 'music' ? 'music' : c.kind] } });
+    const el = h('div', { class: `clip ${c.kind} ${store.selected === c.id || store.multi.has(c.id) ? 'sel' : ''}`, 'data-id': c.id, style: { left: `${c.start * z}px`, width: `${Math.max(6, c.dur * z)}px`, background: COLORS[c.kind === 'audio' && t.kind === 'music' ? 'music' : c.kind] } });
     const cvs = h('canvas', { class: 'clip-art', width: Math.max(1, Math.round(c.dur * z)), height: 40 });
-    el.append(cvs, h('span', { class: 'cl' }, `${c.reverse ? '⏪ ' : ''}${c.freeze ? '❄ ' : ''}${c.speed !== 1 || c.speedCurve ? '⚡ ' : ''}${label}`), h('i', { class: 'h l' }), h('i', { class: 'h r' }));
+    el.append(cvs, h('span', { class: 'cl' }, `${c.reverse ? '◂◂ ' : ''}${c.freeze ? 'II ' : ''}${c.speed !== 1 || c.speedCurve ? '» ' : ''}${label}`), h('i', { class: 'h l' }), h('i', { class: 'h r' }));
     if (c.transitionIn && c.transitionIn.type !== 'None') el.append(h('b', { class: 'tr', title: c.transitionIn.type }, '⧓'));
     paintArt(c, cvs, z);
     el.onpointerdown = (e) => {
       if (t.locked) { store.select(c.id); return; }
-      const target = e.target as HTMLElement; e.stopPropagation(); el.setPointerCapture(e.pointerId);
+      const target = e.target as HTMLElement; e.stopPropagation();
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { if (store.multi.has(c.id)) store.multi.delete(c.id); else { if (store.selected && store.selected !== c.id) store.multi.add(store.selected); store.multi.add(c.id); } store.select(c.id); return; }
+      el.setPointerCapture(e.pointerId);
+      if (!store.multi.has(c.id)) store.multi.clear();
       store.select(c.id);
       const mode = target.classList.contains('l') ? 'l' : target.classList.contains('r') ? 'r' : 'move';
       const x0 = e.clientX, start0 = c.start; let moved = false;
       store.begin();
-      const pts = snapPoints(store.project, c.id);
+      const group = store.multi.size > 1 && store.multi.has(c.id) ? Object.fromEntries([...store.multi].map((id) => [id, store.project.clips.find((q) => q.id === id)?.start ?? 0])) : null;
+      const pts = store.snapOn ? snapPoints(store.project, c.id) : [];
       el.onpointermove = (ev) => {
         const dx = (ev.clientX - x0) / z; if (Math.abs(ev.clientX - x0) > 3) moved = true; if (!moved) return;
         const within = 8 / z;
@@ -77,7 +91,8 @@ export function buildTimeline(): HTMLElement {
           s = Math.abs(a - s) <= Math.abs(b - s) && a !== s ? a : b !== s - 0 && Math.abs(b - s) < within ? b : s;
           const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.row') as HTMLElement | null;
           const tr = under?.dataset.track;
-          store.live(moveClip(store.project, c.id, s, tr && trackOf(store.project, tr) ? tr : undefined));
+          if (group) store.live(setStarts(store.project, Object.fromEntries(Object.entries(group).map(([id, v]) => [id, v + (s - start0)]))));
+          else store.live(moveClip(store.project, c.id, s, tr && trackOf(store.project, tr) ? tr : undefined));
         } else if (mode === 'l') store.live(trimClip(store.project, c.id, 'start', snap(pts, start0 + dx, within)));
         else store.live(trimClip(store.project, c.id, 'end', snap(pts, start0 + c.dur + dx, within)));
         render();
@@ -118,4 +133,5 @@ export function buildTimeline(): HTMLElement {
   render();
   return root;
 }
+const tool = (ic: string, title: string, f: () => void) => h('button', { class: 'tbtn', title, onclick: f }, icon(ic, 16));
 const btn = (t: string, title: string, f: () => void) => h('button', { class: 'tbtn', title, onclick: f }, t);

@@ -50,3 +50,12 @@ describe('copy paste and detach audio', () => {
     const q = extractAudio(p, a); expect(getClip(q, a)!.muted).toBe(true); expect(q.clips.filter((c) => c.kind === 'audio').length).toBe(1);
   });
 });
+
+import { deleteClips, setStarts } from './ops';
+describe('multi clip edits', () => {
+  it('moves a group together and never before zero, and deletes many at once', () => {
+    const { p, a, b } = two(), moved = setStarts(p, { [a]: -3, [b]: 7 });
+    expect(getClip(moved, a)!.start).toBe(0); expect(getClip(moved, b)!.start).toBe(10);
+    expect(deleteClips(p, [a, b]).clips.length).toBe(0);
+  });
+});

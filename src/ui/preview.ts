@@ -1,5 +1,6 @@
 import { store } from '../state';
 import { h, fmt, download } from './dom';
+import { icon } from './icons';
 import { activeClips, prepareFrame, renderFrame } from '../engine/render';
 import { replaceClip, duration } from '../model/ops';
 import { propAt, setKeyframe } from '../model/time';
@@ -105,7 +106,7 @@ export function buildPreview(): HTMLElement {
     h('button', { class: 'tbtn', title: 'Forward one frame (→)', onclick: () => store.seek(store.playhead + 1 / store.project.fps) }, '|▶'),
     h('button', { class: 'tbtn', title: 'Go to end', onclick: () => store.seek(duration(store.project)) }, '⏭'),
     time,
-    h('button', { class: 'tbtn', title: 'Save this frame as a picture', onclick: saveFrame }, '📷'),
+    h('button', { class: 'tbtn', title: 'Save this frame as a picture', onclick: saveFrame }, icon('photo', 16)),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e: Event) => { store.loop = (e.target as HTMLInputElement).checked; } }), 'Loop'));
   const update = () => { time.textContent = `${fmt(store.playhead)} / ${fmt(duration(store.project))}`; playBtn.textContent = store.playing ? '⏸' : '▶'; };
   store.subscribe(() => { fit(); update(); drawOverlay(); empty.style.display = store.project.clips.length ? 'none' : 'flex'; });
