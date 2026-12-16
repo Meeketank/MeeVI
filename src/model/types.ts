@@ -38,6 +38,8 @@ export interface Clip {
   freeze: boolean;                 // hold a single source frame
   x: number; y: number; scale: number; rotation: number; opacity: number; // x,y: -1..1 of canvas, 0 centre
   flipX: boolean; flipY: boolean;
+  skewX?: number; skewY?: number;   // shear, -1..1
+  anchorX?: number; anchorY?: number; // rotation and scale pivot, -1..1 from the clip centre
   fit: 'contain' | 'cover';
   crop: { l: number; t: number; r: number; b: number };
   keyframes: Partial<Record<AnimProp, Keyframe[]>>;

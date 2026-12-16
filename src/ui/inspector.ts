@@ -134,6 +134,8 @@ export function buildInspector(): HTMLElement {
   function layerSection(c: Clip) {
     return section('Layer, blend and shape',
       select('Blend', BLENDS as unknown as [string, string][], c.blend, (x, v) => ({ ...x, blend: v as Clip['blend'] })),
+      plain('Skew horizontal', (x) => x.skewX ?? 0, (x, v) => ({ ...x, skewX: v }), -1, 1, 0.01), plain('Skew vertical', (x) => x.skewY ?? 0, (x, v) => ({ ...x, skewY: v }), -1, 1, 0.01),
+      plain('Pivot X', (x) => x.anchorX ?? 0, (x, v) => ({ ...x, anchorX: v }), -1, 1, 0.01), plain('Pivot Y', (x) => x.anchorY ?? 0, (x, v) => ({ ...x, anchorY: v }), -1, 1, 0.01),
       select('Shape', SHAPES, c.shape, (x, v) => ({ ...x, shape: v })),
       c.shape === 'rounded' ? plain('Corner radius', (x) => x.radius, (x, v) => ({ ...x, radius: v }), 0, 0.5, 0.01) : null,
       check('Border', (x) => !!x.border, (x, v) => ({ ...x, border: v ? { w: 1, color: '#ffffff' } : null })),

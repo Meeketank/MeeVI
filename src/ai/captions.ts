@@ -59,6 +59,9 @@ export function formatSrt(lines: Line[]): string {
   return lines.map((l, i) => `${i + 1}\n${t(l.start)} --> ${t(l.end)}\n${l.text}\n`).join('\n');
 }
 
+/** WebVTT from the text clips on the text track. */
+export function formatVtt(lines: Line[]): string { return 'WEBVTT\n\n' + formatSrt(lines).replace(/(\d\d:\d\d:\d\d),(\d{3})/g, '$1.$2'); }
+
 export function parseSrt(src: string): Line[] {
   const out: Line[] = [];
   for (const block of src.replace(/\r/g, '').split(/\n\s*\n/)) {

@@ -27,7 +27,8 @@ export function buildPreview(): HTMLElement {
   const canvas = h('canvas', { class: 'screen' });
   store.canvas = canvas;
   const overlay = h('div', { class: 'overlay' });
-  const stage = h('div', { class: 'stage' }, canvas, overlay);
+  const guides = h('div', { class: 'guides' });
+  const stage = h('div', { class: 'stage' }, canvas, guides, overlay);
   const empty = h('div', { class: 'stage-empty' }, h('b', {}, 'Start your video'), h('span', {}, 'Drop videos, photos or music here, or pick them from your device.'),
     h('button', { class: 'btn primary', onclick: async () => { const f = await pickFiles('video/*,image/*,audio/*'); if (f.length) store.importFiles(f); } }, 'Import media'));
   const wrap = h('div', { class: 'stage-wrap' }, stage, empty);
@@ -128,6 +129,8 @@ export function buildPreview(): HTMLElement {
     h('button', { class: 'tbtn', title: 'Go to end', onclick: () => store.seek(duration(store.project)) }, '⏭'),
     time,
     h('button', { class: 'tbtn', title: 'Save this frame as a picture', onclick: saveFrame }, icon('photo', 16)),
+    h('select', { class: 'tsel', title: 'Guides', onchange: (e: Event) => { guides.className = `guides ${(e.target as HTMLSelectElement).value}`; } }, ...[['', 'No guides'], ['thirds', 'Rule of thirds'], ['grid', 'Grid'], ['safe', 'Safe margins'], ['center', 'Centre cross'], ['all', 'All guides']].map(([v, l]) => h('option', { value: v }, l))),
+    h('button', { class: 'tbtn', title: 'Full screen preview', onclick: () => { void (stage.requestFullscreen?.() ?? Promise.resolve()); } }, '⛶'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e: Event) => { store.loop = (e.target as HTMLInputElement).checked; } }), 'Loop'));
   const update = () => { time.textContent = `${fmt(store.playhead)} / ${fmt(duration(store.project))}`; playBtn.textContent = store.playing ? '⏸' : '▶'; };
   store.subscribe(() => { fit(); update(); drawOverlay(); empty.style.display = store.project.clips.length ? 'none' : 'flex'; });

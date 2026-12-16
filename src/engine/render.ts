@@ -422,7 +422,7 @@ function place(ctx: OffscreenCanvasRenderingContext2D, p: Project, c: Clip, laye
   ctx.globalCompositeOperation = c.blend === 'normal' ? 'source-over' : (c.blend as GlobalCompositeOperation);
   const fl = [m.blur > 0.1 ? `blur(${m.blur}px)` : '', Math.abs(m.br - 1) > 0.01 ? `brightness(${Math.max(0, m.br)})` : '', Math.abs(m.hue) > 0.5 ? `hue-rotate(${m.hue}deg)` : ''].filter(Boolean).join(' ');
   if (fl) ctx.filter = fl;
-  ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); ctx.rotate((m.rot * Math.PI) / 180); ctx.transform(1, 0, m.sk, 1, 0, 0); ctx.scale(m.s * m.sx, m.s * m.sy); ctx.translate(-cx, -cy);
+  ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); const ax = (c.anchorX ?? 0) * p.w / 2, ay = (c.anchorY ?? 0) * p.h / 2; ctx.translate(ax, ay); ctx.rotate((m.rot * Math.PI) / 180); ctx.transform(1, c.skewY ?? 0, m.sk + (c.skewX ?? 0), 1, 0, 0); ctx.scale(m.s * m.sx, m.s * m.sy); ctx.translate(-ax, -ay); ctx.translate(-cx, -cy);
   if (m.wx < 1 || m.wy < 1 || m.circ < 1) { ctx.beginPath(); if (m.circ < 1) ctx.arc(cx, cy, Math.hypot(p.w, p.h) / 2 * m.circ, 0, Math.PI * 2); else ctx.rect(0, 0, p.w * m.wx, p.h * m.wy); ctx.clip(); }
   ctx.drawImage(layer, 0, 0);
   ctx.restore();

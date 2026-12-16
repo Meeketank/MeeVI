@@ -5,12 +5,13 @@ import { duration } from '../model/ops';
 import { mixOffline, loadAudio, peakOf } from './audio';
 import type { MediaPool } from './media';
 import { prepareFrame, renderFrame } from './render';
+import { GifWriter } from './gif';
 
 export interface ExportOpts {
   shortSide: number;      // 480 .. 2160
   fps: number;
   mbps: number;
-  format: 'mp4' | 'webm';
+  format: 'mp4' | 'webm' | 'gif';
   audio: boolean;
   normalize?: boolean;    // scale the mix so its loudest peak sits just under full scale
   onProgress?: (done: number, note: string) => void;
@@ -43,7 +44,18 @@ export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts
   const total = duration(p); if (total <= 0) throw new Error('The timeline is empty.');
   const frames = Math.ceil(total * o.fps);
   const bitrate = Math.round(o.mbps * 1e6);
-  let fmt = o.format;
+  if (o.format === 'gif') {
+    const gw = Math.min(w, 640), gh = Math.max(2, Math.round((h * gw) / w)), gf = Math.min(o.fps, 20), n = Math.ceil(total * gf);
+    const gp: Project = { ...src, w: gw, h: gh }, cv = new OffscreenCanvas(gw, gh), cx = cv.getContext('2d', { willReadFrequently: true })!, gifw = new GifWriter(gw, gh);
+    for (let i = 0; i < n; i++) {
+      if (o.signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      const t = Math.min(i / gf, total - 1e-4); await prepareFrame(gp, pool, t); renderFrame(cx, gp, pool, t);
+      gifw.addFrame(cx.getImageData(0, 0, gw, gh).data, Math.max(2, Math.round(100 / gf)));
+      if (i % 3 === 0) { o.onProgress?.(i / n, `Frame ${i} of ${n}`); await new Promise((r) => setTimeout(r, 0)); }
+    }
+    o.onProgress?.(1, 'Done'); return { blob: gifw.finish(), ext: 'gif', mime: 'image/gif' };
+  }
+  let fmt: 'mp4' | 'webm' = o.format;
   let picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate);
   if (!picked && fmt === 'mp4') { fmt = 'webm'; picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate); }
   if (!picked) throw new Error(`This browser cannot encode ${w}x${h} video. Try a lower quality.`);
