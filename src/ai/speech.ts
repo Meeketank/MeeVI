@@ -16,7 +16,7 @@ export async function speechAudio(p: Project, pool: MediaPool): Promise<Float32A
   return mono(buf);
 }
 
-export function transcribe(audio: Float32Array, language: string, quality: 'fast' | 'better', onProgress: (v: number, note: string) => void): Promise<Word[]> {
+export function transcribe(audio: Float32Array, language: string, quality: 'standard' | 'best', onProgress: (v: number, note: string) => void): Promise<Word[]> {
   worker ??= new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' });
   const id = nextId++, w = worker;
   return new Promise((res, rej) => {

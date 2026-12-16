@@ -71,11 +71,11 @@ function audioTab(): HTMLElement {
 // ---------------------------------------------------------------- AI
 let lastLines: Line[] = [];
 function aiTab(): HTMLElement {
-  const lang = sel(LANGUAGES), quality = sel([['fast', 'Fast (built in, works offline)'], ['better', 'Better (downloads 80 MB once)']]), style = sel(Object.keys(CAPTION_STYLES).map((k) => [k, k] as const));
+  const lang = sel(LANGUAGES), quality = sel([['standard', 'Standard (built in, works offline)'], ['best', 'Best accuracy (downloads 250 MB once)']]), style = sel(Object.keys(CAPTION_STYLES).map((k) => [k, k] as const));
   const caps = job('Make captions', [lab('Language', lang), lab('Model', quality), lab('Style', style), h('p', { class: 'hint' }, 'Listens to everything on the timeline on your device. Nothing is uploaded.')], async (set) => {
     if (duration(store.project) <= 0) throw new Error('Add a video or audio clip first.');
     set(0.02, 'Preparing audio'); const audio = await speechAudio(store.project, store.pool);
-    const words = await transcribe(audio, lang.value, quality.value as 'fast' | 'better', (v, n) => set(v, n));
+    const words = await transcribe(audio, lang.value, quality.value as 'standard' | 'best', (v, n) => set(v, n));
     if (!words.length) throw new Error('No speech found.');
     lastLines = groupWords(words); store.commit(addCaptions(store.project, lastLines, style.value));
     return `Added ${lastLines.length} caption lines. Click one on the timeline to fix a word.`;
