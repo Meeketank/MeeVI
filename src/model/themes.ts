@@ -34,9 +34,9 @@ export const THEMES: Theme[] = [
   } },
   { id: 'birthday', name: 'Birthday', note: 'Greeting with stickers', w: 1080, h: 1920, build: () => {
     let p = base('Birthday', 1080, 1920, '#241b36');
-    p = txt(p, 'Happy Birthday', 0.2, 6, { size: 0.085, color: W, bold: true, anim: 'pop', ...NOSTROKE, shadow: false }, { y: -0.12 });
-    p = txt(p, 'Name goes here', 0.8, 5.4, { size: 0.06, color: '#e6c36a', bold: true, anim: 'slide up', ...NOSTROKE, shadow: false }, { y: 0.02 });
-    p = emoji(p, '🎂', 0.4, 5.8, -0.35, 0.4, 1.6); return emoji(p, '🎉', 0.6, 5.6, 0.35, 0.4, 1.6);
+    p = txt(p, 'Happy Birthday', 0.2, 6, { size: 0.085, color: W, bold: true, anim: 'pop', ...NOSTROKE, shadow: false }, { y: -0.3 });
+    p = txt(p, 'Name goes here', 0.8, 5.4, { size: 0.06, color: '#e6c36a', bold: true, anim: 'slide up', ...NOSTROKE, shadow: false }, { y: -0.12 });
+    p = emoji(p, '🎂', 0.4, 5.8, -0.4, 0.35, 1.3); return emoji(p, '🎉', 0.6, 5.6, 0.4, 0.35, 1.3);
   } },
   { id: 'podcast', name: 'Podcast clip', note: 'Episode title and caption space', w: 1080, h: 1080, build: () => {
     let p = base('Podcast clip', 1080, 1080, '#0f1a24');

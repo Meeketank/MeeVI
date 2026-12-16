@@ -76,7 +76,27 @@ export function buildPreview(): HTMLElement {
     };
   };
 
+  // two fingers on the picture: pinch to resize, twist to rotate the selected clip
+  const fingers = new Map<number, { x: number; y: number }>();
+  let pinch: { d0: number; a0: number; s0: number; r0: number; local: number } | null = null;
+  const span = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(b.x - a.x, b.y - a.y) || 1, a: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI }; };
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const c = store.clip; if (fingers.size === 2 && c && c.kind !== 'audio') { const local = Math.max(0, Math.min(c.dur, store.playhead - c.start)), sp = span(); store.begin(); pinch = { d0: sp.d, a0: sp.a, s0: propAt(c, 'scale', local), r0: propAt(c, 'rotation', local), local }; }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || fingers.size < 2) return; const c = store.clip; if (!c) return; const sp = span();
+    let n = c; const sc = Math.max(0.05, pinch.s0 * (sp.d / pinch.d0)), rot = pinch.r0 + (sp.a - pinch.a0);
+    n = n.keyframes.scale?.length ? setKeyframe(n, 'scale', pinch.local, sc) : { ...n, scale: sc };
+    n = n.keyframes.rotation?.length ? setKeyframe(n, 'rotation', pinch.local, rot) : { ...n, rotation: rot };
+    store.live(replaceClip(store.project, n)); drawOverlay();
+  });
+  const lift = (e: PointerEvent) => { if (!fingers.delete(e.pointerId)) return; if (pinch && fingers.size < 2) { pinch = null; store.end(); } };
+  stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
+
   stage.onpointerdown = (e) => {
+    if (pinch || fingers.size > 1) return;
     const p = store.project, r = stage.getBoundingClientRect(), k = r.width / p.w;
     const px = (e.clientX - r.left) / k, py = (e.clientY - r.top) / k, t = store.playhead;
     const hit = activeClips(p, t).filter((c) => { const b = box(c, t - c.start); return Math.abs(px - b.cx) <= b.hw && Math.abs(py - b.cy) <= b.hh; }).pop();
@@ -86,6 +106,7 @@ export function buildPreview(): HTMLElement {
     stage.setPointerCapture(e.pointerId); store.begin();
     const x0 = e.clientX, y0 = e.clientY, local = t - hit.start, ox = propAt(hit, 'x', local), oy = propAt(hit, 'y', local);
     stage.onpointermove = (ev) => {
+      if (pinch) return;
       const c = store.clip!, nx = ox + ((ev.clientX - x0) / k / p.w) * 2, ny = oy + ((ev.clientY - y0) / k / p.h) * 2;
       let n = c;
       for (const [key, v] of [['x', nx], ['y', ny]] as const) n = c.keyframes[key]?.length ? setKeyframe(n, key, local, v) : { ...n, [key]: v };

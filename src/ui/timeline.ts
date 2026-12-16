@@ -121,6 +121,14 @@ export function buildTimeline(): HTMLElement {
     }
   }
 
+  // pinch with two fingers to zoom
+  let z0 = 0, d0 = 0;
+  const fingersXY = new Map<number, { x: number; y: number }>();
+  const dist = () => { const v = [...fingersXY.values()]; return Math.hypot(v[1].x - v[0].x, v[1].y - v[0].y) || 1; };
+  scroll.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; fingersXY.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingersXY.size === 2) { z0 = store.zoom; d0 = dist(); } });
+  scroll.addEventListener('pointermove', (e) => { if (!fingersXY.has(e.pointerId)) return; fingersXY.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingersXY.size === 2) { store.zoom = Math.min(600, Math.max(10, z0 * (dist() / d0))); store.emit(); } });
+  const up = (e: PointerEvent) => { fingersXY.delete(e.pointerId); };
+  scroll.addEventListener('pointerup', up); scroll.addEventListener('pointercancel', up);
   const unsub = store.subscribe(render);
   store.onTick(() => {
     const ph = root.querySelector('#playhead') as HTMLElement | null, z = store.zoom;

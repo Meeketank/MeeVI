@@ -70,12 +70,20 @@ export function mountApp(root: HTMLElement) {
 
   const toast = h('div', { class: 'toast' });
   const main = h('div', { class: 'main' }, h('aside', { class: 'side' }, tabBar, panel), buildPreview(), h('aside', { class: 'insp' }, buildInspector()));
-  const mob = h('div', { class: 'mobile-bar' },
-    h('button', { class: 'fab', title: 'Add media, text, effects', onclick: () => { document.body.classList.toggle('sheet'); document.body.classList.remove('insp-open'); } }, icon('plus', 22)),
-    h('button', { class: 'fab alt', title: 'Edit selected clip', onclick: () => { document.body.classList.toggle('insp-open'); document.body.classList.remove('sheet'); } }, icon('edit', 20)));
-  root.append(top, main, buildTimeline(), toast, mob);
-  drawTabs(); drawLeft();
-  store.subscribe(() => { syncAspect(); undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; });
+  // phone layout: a bottom bar of tools. Tapping a tool opens it as a sheet; the pencil opens the selected clip's settings.
+  const closeSheets = () => document.body.classList.remove('sheet', 'insp-open');
+  const mnav = h('nav', { class: 'mnav', 'aria-label': 'Tools' });
+  const drawMnav = () => {
+    const open = document.body.classList.contains('sheet'), editing = document.body.classList.contains('insp-open');
+    mnav.replaceChildren(
+      h('button', { class: `mn edit ${editing ? 'on' : ''} ${store.clip ? 'has' : ''}`, onclick: () => { const on = !document.body.classList.contains('insp-open'); closeSheets(); if (on) document.body.classList.add('insp-open'); drawMnav(); } }, h('i', {}, icon('edit', 20)), h('span', {}, 'Edit')),
+      ...tabs.map((t) => h('button', { class: `mn ${open && store.tab === t.id ? 'on' : ''}`, onclick: () => { const same = document.body.classList.contains('sheet') && store.tab === t.id; closeSheets(); if (!same) { store.tab = t.id; drawLeft(); drawTabs(); document.body.classList.add('sheet'); } drawMnav(); } }, h('i', {}, icon(t.id, 20)), h('span', {}, t.label))));
+  };
+  const mob = h('div', { class: 'sheet-scrim', onclick: () => { closeSheets(); drawMnav(); } });
+  root.append(top, main, buildTimeline(), mnav, mob, toast);
+  drawTabs(); drawLeft(); drawMnav();
+  let hadClip = false;
+  store.subscribe(() => { syncAspect(); if (!!store.clip !== hadClip) { hadClip = !!store.clip; drawMnav(); } undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; });
   store.emit(); store.draw();
 
   // drop files anywhere
