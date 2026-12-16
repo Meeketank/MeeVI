@@ -15,6 +15,8 @@ export interface Filter {
 export interface Mask { id: string; type: 'blur' | 'mosaic'; x: number; y: number; w: number; h: number; amount: number }
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'lighter';
 export type Shape = import('./presets').ShapeName;
+export interface Stroke { pts: number[]; color: string; w: number; kind: 'pen' | 'brush' | 'marker' | 'highlighter' } // pts: x,y pairs as 0..1 of the canvas, w: fraction of canvas height
+export interface Drawing { strokes: Stroke[]; reveal?: number } // reveal: seconds to draw it on, 0 or absent shows it at once
 export interface Anim { type: string; dur: number }
 export interface Fx { id: string; type: string; amount: number }
 export interface Transition { type: string; dur: number }
@@ -49,6 +51,7 @@ export interface Clip {
   volume: number; fadeIn: number; fadeOut: number; muted: boolean; denoise: boolean;
   text?: TextStyle;
   emoji?: string;
+  draw?: Drawing;
   chroma?: { color: string; tol: number } | null;
   cutout?: boolean;               // background removed (uses processed media)
   blend: Blend;
@@ -58,6 +61,7 @@ export interface Clip {
   animIn: Anim | null; animOut: Anim | null; animLoop: Anim | null;
   fx: Fx[];
   lut?: { id: string; amount: number };
+  grade?: Partial<import('../engine/grade').Grade>; // colour wheels and tone curve
   afx?: Partial<import('../engine/afx').AudioFx>; // audio effects: 8D/16D, bass, treble, reverb
   bgFill: 'none' | 'blur';        // blurred copy behind a clip that does not fill the frame
 }

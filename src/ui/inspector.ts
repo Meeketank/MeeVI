@@ -1,10 +1,11 @@
 import { store } from '../state';
 import { h } from './dom';
 import { icon } from './icons';
-import { extractAudio, deleteClip, duplicateClip, freezeFrame, replaceClip, setSpeed, splitClip, toggleReverse, uid } from '../model/ops';
+import { extractAudio, slipClip, rollEdit, deleteClip, duplicateClip, freezeFrame, replaceClip, setSpeed, splitClip, toggleReverse, uid } from '../model/ops';
 import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
 import { parseCube } from '../engine/lut';
+import { histogram, isGrade } from '../engine/grade';
 import { pickFiles } from './dom';
 import { SPATIAL_LIST, VOICES, VOICE_ENHANCE, type AudioFx, type Spatial } from '../engine/afx';
 import { ANIMS_IN, ANIMS_LOOP, ANIMS_OUT, BLENDS, FONTS, FX_LIST, LOOKS, SHAPES, TEXT_ANIMS, TRANSITIONS } from '../model/presets';
@@ -45,6 +46,20 @@ function check(label: string, get: (c: Clip) => boolean, set: (c: Clip, v: boole
 const act = (t: string, f: () => void, cls = '', ic = '') => h('button', { class: `btn ${cls}`, onclick: f }, ic ? icon(ic, 14) : null, t);
 const section = (title: string, ...kids: (Node | null)[]) => h('details', { class: 'sec', open: true }, h('summary', {}, title), ...kids.filter(Boolean) as Node[]);
 
+function gradeSection(c: Clip) {
+  const g = c.grade ?? {};
+  const wheel = (label: string, k: 'lift' | 'gamma' | 'gain') => [0, 1, 2].map((i) => plain(`${label} ${'RGB'[i]}`, (x) => x.grade?.[k]?.[i] ?? 0, (x, v) => { const a = [...(x.grade?.[k] ?? [0, 0, 0])] as [number, number, number]; a[i] = v; return { ...x, grade: { ...x.grade, [k]: a } }; }, -1, 1, 0.01));
+  const tone = (label: string, k: 'shadows' | 'mids' | 'highs') => plain(label, (x) => x.grade?.[k] ?? 0, (x, v) => ({ ...x, grade: { ...x.grade, [k]: v } }), -1, 1, 0.01);
+  const cv = h('canvas', { width: 256, height: 60, class: 'histo' }) as HTMLCanvasElement;
+  const paint = () => {
+    const src = store.canvas; if (!src || !src.width) return; const t = new OffscreenCanvas(128, 72), tg = t.getContext('2d', { willReadFrequently: true })!; tg.drawImage(src, 0, 0, 128, 72);
+    const hs = histogram(tg.getImageData(0, 0, 128, 72)), g2 = cv.getContext('2d')!, mx = Math.max(1, ...hs.y.slice(2, 254)); g2.clearRect(0, 0, 256, 60); g2.fillStyle = '#0b1220'; g2.fillRect(0, 0, 256, 60);
+    for (const [k, col] of [['r', 'rgba(239,68,68,.55)'], ['g', 'rgba(34,197,94,.55)'], ['b', 'rgba(59,130,246,.55)']] as const) { g2.fillStyle = col; hs[k].forEach((v, i) => g2.fillRect(i, 60 - (Math.min(v, mx) / mx) * 58, 1, (Math.min(v, mx) / mx) * 58)); }
+  };
+  paint(); setTimeout(paint, 300);
+  return section('Colour grading', field('Histogram (frame at playhead)', cv), ...wheel('Shadows (lift)', 'lift'), ...wheel('Midtones (gamma)', 'gamma'), ...wheel('Highlights (gain)', 'gain'), tone('Curve: shadows', 'shadows'), tone('Curve: midtones', 'mids'), tone('Curve: highlights', 'highs'),
+    isGrade(g) ? act('Reset grading', () => store.commit(replaceClip(store.project, { ...c, grade: undefined })), 'wide') : null);
+}
 function lutSection(c: Clip) {
   const luts = Object.entries(store.project.luts ?? {});
   const pick = h('select', { onchange: (e: Event) => { const id = (e.target as HTMLSelectElement).value; store.commit(replaceClip(store.project, { ...c, lut: id ? { id, amount: c.lut?.amount ?? 1 } : undefined })); } },
@@ -59,10 +74,10 @@ function lutSection(c: Clip) {
 
 function afxSection(c: Clip) {
   const set = (patch: Partial<AudioFx>) => store.commit(replaceClip(store.project, { ...c, afx: { ...c.afx, ...patch } }));
-  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp' | 'echo' | 'chorus' | 'limit' | 'deess' | 'lowcut', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
+  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp' | 'echo' | 'chorus' | 'flanger' | 'limit' | 'deess' | 'lowcut', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
   const mode = h('select', { onchange: (e: Event) => set({ spatial: (e.target as HTMLSelectElement).value as Spatial }) }, ...SPATIAL_LIST.map(([v, l]) => h('option', { value: v, selected: v === (c.afx?.spatial ?? 'off') }, l)));
   return section('Audio effects', field('Spatial', mode), c.afx?.spatial && c.afx.spatial !== 'off' ? plain('Seconds per circle', (x) => x.afx?.period || 0, (x, v) => ({ ...x, afx: { ...x.afx, period: v } }), 0, 20, 0.5, 's') : null,
-    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), num('Echo', 'echo', 0, 1, 0.05), num('Chorus', 'chorus', 0, 1, 0.05), num('Limiter', 'limit', 0, 1, 0.05), num('De-esser', 'deess', 0, 1, 0.05), num('Cut low rumble', 'lowcut', 0, 1, 0.05), field('Voice style', h('select', { onchange: (e: Event) => set({ voice: (e.target as HTMLSelectElement).value as AudioFx['voice'] }) }, ...VOICES.map((v) => h('option', { value: v, selected: v === (c.afx?.voice ?? 'none') }, v)))), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
+    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), num('Echo', 'echo', 0, 1, 0.05), num('Chorus', 'chorus', 0, 1, 0.05), num('Flanger', 'flanger', 0, 1, 0.05), num('Limiter', 'limit', 0, 1, 0.05), num('De-esser', 'deess', 0, 1, 0.05), num('Cut low rumble', 'lowcut', 0, 1, 0.05), field('Voice style', h('select', { onchange: (e: Event) => set({ voice: (e.target as HTMLSelectElement).value as AudioFx['voice'] }) }, ...VOICES.map((v) => h('option', { value: v, selected: v === (c.afx?.voice ?? 'none') }, v)))), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
     h('p', { class: 'hint' }, '8D and 16D need headphones. 0 seconds per circle uses the default speed. Plays in the preview and in the export.'));
 }
 
@@ -93,7 +108,7 @@ export function buildInspector(): HTMLElement {
     if (c.kind !== 'audio') kids.push(layerSection(c), animSection(c), fxSection(c));
     if (visual) {
       kids.push(section('Crop', plain('Left', (x) => x.crop.l, (x, v) => ({ ...x, crop: { ...x.crop, l: v } }), 0, 0.9, 0.01), plain('Right', (x) => x.crop.r, (x, v) => ({ ...x, crop: { ...x.crop, r: v } }), 0, 0.9, 0.01), plain('Top', (x) => x.crop.t, (x, v) => ({ ...x, crop: { ...x.crop, t: v } }), 0, 0.9, 0.01), plain('Bottom', (x) => x.crop.b, (x, v) => ({ ...x, crop: { ...x.crop, b: v } }), 0, 0.9, 0.01)));
-      kids.push(filterSection(c), lutSection(c));
+      kids.push(filterSection(c), gradeSection(c), lutSection(c));
       kids.push(maskSection(c));
       kids.push(section('Green screen', check('Remove a colour', (x) => !!x.chroma, (x, v) => ({ ...x, chroma: v ? { color: '#00ff00', tol: 0.35 } : null })), c.chroma ? h('label', { class: 'field' }, h('span', {}, 'Colour'), h('input', { type: 'color', value: c.chroma.color, oninput: (e: Event) => edit((x) => ({ ...x, chroma: { ...x.chroma!, color: (e.target as HTMLInputElement).value } })), onchange: done })) : null, c.chroma ? plain('Strength', (x) => x.chroma!.tol, (x, v) => ({ ...x, chroma: { ...x.chroma!, tol: v } }), 0.05, 0.9, 0.01) : null));
       kids.push(section('Transition in', h('div', { class: 'chips' }, ...TRANSITIONS.map((t) => h('button', { class: `chip ${(c.transitionIn?.type ?? 'None') === t ? 'on' : ''}`, onclick: () => store.commit(replaceClip(store.project, { ...c, transitionIn: t === 'None' ? undefined : { type: t, dur: c.transitionIn?.dur ?? 0.6 } })) }, t))), c.transitionIn ? plain('Length', (x) => x.transitionIn?.dur ?? 0.6, (x, v) => ({ ...x, transitionIn: { type: x.transitionIn!.type, dur: Math.min(v, x.dur) } }), 0.1, 2, 0.05, 's') : null));
@@ -101,6 +116,7 @@ export function buildInspector(): HTMLElement {
     if (c.kind === 'video') kids.push(act('Detach audio to its own track', () => store.commit(extractAudio(store.project, c.id)), 'wide'));
     if (audible) kids.push(afxSection(c));
     if (c.kind === 'video' || c.kind === 'audio') kids.push(speedSection(c));
+    if (c.kind === 'video' || c.kind === 'audio') kids.push(section('Slip and roll', h('div', { class: 'row2' }, ...[-1, -0.1, 0.1, 1].map((d) => h('button', { class: 'btn small', title: 'Slip: change which part of the source plays, keeping position and length', onclick: () => store.commit(slipClip(store.project, c.id, d)) }, `Slip ${d > 0 ? '+' : ''}${d}s`))), h('div', { class: 'row2' }, ...[-1, -0.1, 0.1, 1].map((d) => h('button', { class: 'btn small', title: 'Roll: move the cut between this clip and the next', onclick: () => store.commit(rollEdit(store.project, c.id, d)) }, `Roll ${d > 0 ? '+' : ''}${d}s`))), h('p', { class: 'hint' }, 'Slip changes the picture inside the clip. Roll moves the cut to the next clip without changing the total length.')));
     if (audible) kids.push(section('Audio', plain('Volume', (x) => x.volume, (x, v) => ({ ...x, volume: v }), 0, 3, 0.01), plain('Fade in', (x) => x.fadeIn, (x, v) => ({ ...x, fadeIn: v }), 0, 5, 0.1, 's'), plain('Fade out', (x) => x.fadeOut, (x, v) => ({ ...x, fadeOut: v }), 0, 5, 0.1, 's'), check('Mute', (x) => x.muted, (x, v) => ({ ...x, muted: v })), check('Reduce noise (hum and hiss filter)', (x) => x.denoise, (x, v) => ({ ...x, denoise: v }))));
     if (c.kind === 'image' || c.kind === 'text' || c.kind === 'sticker') kids.push(section('Duration', plain('Seconds', (x) => x.dur, (x, v) => ({ ...x, dur: v }), 0.2, 30, 0.1, 's')));
     void local;

@@ -4,6 +4,7 @@ import { clipEnd } from '../model/time';
 import { propAt, sourceTime } from '../model/time';
 import { ILLUSTRATIONS } from '../model/presets';
 import { animMods } from './anim';
+import { applyGrade, isGrade } from './grade';
 import type { MediaPool } from './media';
 import { seekVideo } from './media';
 import { ensureMask } from '../ai/segment';
@@ -189,7 +190,28 @@ function wrap(ctx: OffscreenCanvasRenderingContext2D, line: string, maxW: number
   out.push(cur); return out;
 }
 
+export function drawStrokes(ctx: OffscreenCanvasRenderingContext2D, d: import('../model/types').Drawing, W: number, H: number, local: number) {
+  const total = d.strokes.reduce((n, s) => n + s.pts.length / 2, 0) || 1, shown = d.reveal ? Math.min(1, local / d.reveal) * total : total;
+  let used = 0;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const s of d.strokes) {
+    const n = s.pts.length / 2, take = Math.min(n, Math.max(0, Math.ceil(shown - used))); used += n; if (take < 1) continue;
+    ctx.save(); ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.w * H * (s.kind === 'marker' ? 1.6 : s.kind === 'highlighter' ? 3 : 1);
+    if (s.kind === 'highlighter') { ctx.globalAlpha = 0.35; ctx.lineCap = 'butt'; } else if (s.kind === 'brush') { ctx.shadowColor = s.color; ctx.shadowBlur = s.w * H * 0.8; }
+    ctx.beginPath(); ctx.moveTo(s.pts[0] * W, s.pts[1] * H);
+    if (take === 1) ctx.lineTo(s.pts[0] * W + 0.1, s.pts[1] * H);
+    for (let i = 1; i < take - 1; i++) { const x = s.pts[i * 2] * W, y = s.pts[i * 2 + 1] * H, nx = (s.pts[i * 2] + s.pts[i * 2 + 2]) / 2 * W, ny = (s.pts[i * 2 + 1] + s.pts[i * 2 + 3]) / 2 * H; ctx.quadraticCurveTo(x, y, nx, ny); }
+    if (take > 1) ctx.lineTo(s.pts[(take - 1) * 2] * W, s.pts[(take - 1) * 2 + 1] * H);
+    ctx.stroke(); ctx.restore();
+  }
+}
+
 function drawSticker(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, local: number) {
+  if (c.draw) {
+    ctx.save(); ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2, p.h / 2 + propAt(c, 'y', local) * p.h / 2); ctx.rotate((propAt(c, 'rotation', local) * Math.PI) / 180);
+    const k = propAt(c, 'scale', local); ctx.scale(k * (c.flipX ? -1 : 1), k * (c.flipY ? -1 : 1)); ctx.translate(-p.w / 2, -p.h / 2);
+    drawStrokes(ctx, c.draw, p.w, p.h, local); ctx.restore(); return;
+  }
   const size = p.h * 0.18 * propAt(c, 'scale', local);
   ctx.save();
   ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2, p.h / 2 + propAt(c, 'y', local) * p.h / 2);
@@ -258,6 +280,7 @@ export function drawLayer(p: Project, pool: MediaPool, c: Clip, t: number, key =
     ctx.globalCompositeOperation = 'source-over';
     const lut = c.lut && p.luts?.[c.lut.id];
     if (lut && c.lut!.amount > 0) { const img = ctx.getImageData(0, 0, p.w, p.h); applyLut(img, lut, c.lut!.amount); ctx.putImageData(img, 0, 0); }
+    if (isGrade(c.grade)) { const img = ctx.getImageData(0, 0, p.w, p.h); applyGrade(img, c.grade!); ctx.putImageData(img, 0, 0); }
     if (c.chroma) chromaKey(ctx, p, c.chroma.color, c.chroma.tol);
     if (c.masks.length) applyMasks(ctx, c, p);
   }

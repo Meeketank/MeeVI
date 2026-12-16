@@ -11,6 +11,7 @@ import type { Clip } from '../model/types';
 function box(c: Clip, local: number) {
   const p = store.project, sc = propAt(c, 'scale', local);
   const cx = p.w / 2 + propAt(c, 'x', local) * p.w / 2, cy = p.h / 2 + propAt(c, 'y', local) * p.h / 2;
+  if (c.kind === 'sticker' && c.draw) return { cx, cy, hw: (p.w / 2) * sc, hh: (p.h / 2) * sc };
   if (c.kind === 'sticker') { const s = p.h * 0.18 * sc; return { cx, cy, hw: s / 2, hh: s / 2 }; }
   if (c.kind === 'text' && c.text) {
     const m = new OffscreenCanvas(1, 1).getContext('2d')!; const fs = c.text.size * p.h; m.font = `${c.text.bold ? '700 ' : ''}${fs}px ${c.text.font}`;

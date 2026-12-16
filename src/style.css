@@ -332,3 +332,5 @@ a.mf-app:hover{background:var(--bg2);border-color:var(--line)}
 .guides.center{background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,.7)) center/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,.7)) center/100% 1px no-repeat}
 .tsel{max-width:112px;font-size:12px;padding:4px 6px}
 .stage:fullscreen{background:#000;display:flex;align-items:center;justify-content:center}
+.padc{width:100%;border-radius:10px;border:1px solid var(--line,#334155);touch-action:none;cursor:crosshair;margin:8px 0}
+.histo{width:100%;height:60px;border-radius:8px}

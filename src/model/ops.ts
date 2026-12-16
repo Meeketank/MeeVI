@@ -96,6 +96,12 @@ export function addStickerClip(p: Project, emoji: string, start: number, dur = 3
   return { project: setClips(p, [...p.clips, clip]), clip };
 }
 
+export function addDrawClip(p: Project, draw: import('./types').Drawing, start: number, dur = 4): { project: Project; clip: Clip } {
+  const track = trackForKind(p, 'sticker');
+  const clip = newClip(track.id, 'sticker', freeStart(p, track.id, dur, start), dur, { draw, scale: 1 });
+  return { project: setClips(p, [...p.clips, clip]), clip };
+}
+
 export function deleteClip(p: Project, id: string, ripple = false): Project {
   const c = getClip(p, id); if (!c) return p;
   let clips = p.clips.filter((x) => x.id !== id);
@@ -322,4 +328,21 @@ export function deleteClips(p: Project, ids: string[], ripple = false): Project 
 export function setStarts(p: Project, starts: Record<string, number>): Project {
   const low = Math.min(0, ...Object.values(starts)), shift = -low;
   return setClips(p, p.clips.map((c) => (c.id in starts ? { ...c, start: starts[c.id] + shift } : c)));
+}
+
+/** Slip edit: change which part of the source plays, keeping the clip's place and length. */
+export function slipClip(p: Project, id: string, delta: number): Project {
+  const c = getClip(p, id); if (!c || (c.kind !== 'video' && c.kind !== 'audio')) return p;
+  const med = p.media.find((m) => m.id === c.mediaId), room = med ? Math.max(0, med.dur - c.dur * c.speed) : Infinity;
+  return replaceClip(p, { ...c, in: Math.min(room, Math.max(0, c.in + delta)) });
+}
+
+/** Roll edit: move the cut between a clip and the one right after it, so total length stays the same. */
+export function rollEdit(p: Project, id: string, delta: number): Project {
+  const a = getClip(p, id); if (!a) return p;
+  const b = p.clips.find((o) => o.trackId === a.trackId && o.id !== a.id && Math.abs(o.start - (a.start + a.dur)) < 0.06); if (!b) return p;
+  const ma = p.media.find((m) => m.id === a.mediaId), aRoom = ma && (a.kind === 'video' || a.kind === 'audio') ? ma.dur - a.in - a.dur * a.speed : Infinity;
+  const d = Math.max(Math.max(-(a.dur - 0.1), -(b.speed ? b.in / b.speed : 0)), Math.min(Math.min(b.dur - 0.1, aRoom / (a.speed || 1)), delta));
+  if (Math.abs(d) < 1e-6) return p;
+  return replaceClip(replaceClip(p, { ...a, dur: a.dur + d }), { ...b, start: b.start + d, dur: b.dur - d, in: b.in + d * b.speed });
 }

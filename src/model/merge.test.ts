@@ -80,3 +80,15 @@ describe('MeeApps list', () => {
     expect(MEE_APPS.some((a) => a.id === THIS_APP)).toBe(true);
   });
 });
+
+import { slipClip, rollEdit, newClip } from './ops';
+describe('slip and roll', () => {
+  const mk = () => {
+    let p = newProject('t', '16:9'); p = { ...p, media: [{ id: 'm', name: 'm', kind: 'video', dur: 20, w: 1, h: 1, hasAudio: false }] };
+    const tr = p.tracks.find((t) => t.kind === 'video')!.id;
+    const a = newClip(tr, 'video', 0, 4, { mediaId: 'm', in: 2 }), b = newClip(tr, 'video', 4, 4, { mediaId: 'm', in: 6 });
+    return { p: { ...p, clips: [a, b] }, a, b };
+  };
+  it('slip moves the source window only', () => { const { p, a } = mk(); const q = slipClip(p, a.id, 1.5).clips.find((c) => c.id === a.id)!; expect([q.in, q.start, q.dur]).toEqual([3.5, 0, 4]); });
+  it('roll keeps total length', () => { const { p, a, b } = mk(); const q = rollEdit(p, a.id, 1), qa = q.clips.find((c) => c.id === a.id)!, qb = q.clips.find((c) => c.id === b.id)!; expect([qa.dur, qb.start, qb.dur, qb.in]).toEqual([5, 5, 3, 7]); });
+});

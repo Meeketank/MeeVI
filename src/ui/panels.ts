@@ -5,6 +5,7 @@ import { EMOJI, ILLUSTRATIONS, BLENDS, LOOKS, TEXT_PRESETS, TRANSITIONS } from '
 import type { Blend, Clip, TextStyle } from '../model/types';
 import { filterCss } from '../engine/render';
 
+import { drawTab } from './draw';
 export interface Tab { id: string; icon: string; label: string; build: () => HTMLElement }
 
 function mediaTab(): HTMLElement {
@@ -114,6 +115,7 @@ function mergeTab(): HTMLElement {
 export const baseTabs: Tab[] = [
   { id: 'media', icon: '🎞', label: 'Media', build: mediaTab },
   { id: 'text', icon: 'T', label: 'Text', build: textTab },
+  { id: 'draw', icon: '✏', label: 'Draw', build: drawTab },
   { id: 'stickers', icon: '😊', label: 'Stickers', build: stickerTab },
   { id: 'filters', icon: '🎨', label: 'Filters', build: filterTab },
   { id: 'transitions', icon: '⧓', label: 'Transitions', build: transitionTab },
