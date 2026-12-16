@@ -9,6 +9,7 @@ import { extraTabs } from './tabs';
 import { openExport } from './exportDialog';
 import { openTeleprompter } from './teleprompter';
 import { ASPECTS, deleteClip, newProject, setAspect, splitClip, duplicateClip, pasteClip } from '../model/ops';
+import { showHome } from './home';
 import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
 
 export function mountApp(root: HTMLElement) {
@@ -47,7 +48,7 @@ export function mountApp(root: HTMLElement) {
     const m = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m) m.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'keys' }, ...rows.flatMap(([k, d]) => [h('kbd', {}, k), h('span', {}, d)])), h('button', { class: 'btn', onclick: () => m.remove() }, 'Close')));
     document.body.append(m);
   };
-  const top = h('header', { class: 'top' }, h('div', { class: 'logo' }, h('img', { src: '/icon.svg', alt: '', width: 30, height: 30 }), 'MeeVE'), name, aspect, undo, redo, status,
+  const top = h('header', { class: 'top' }, h('button', { class: 'logo', title: 'Home', onclick: () => showHome() }, h('img', { src: '/icon.svg', alt: '', width: 30, height: 30 }), 'MeeVE'), name, aspect, undo, redo, status,
     h('span', { class: 'sp' }), h('button', { class: 'btn', title: 'Scrolling script with camera recording', onclick: openTeleprompter }, 'Teleprompter'), h('button', { class: 'tbtn', title: 'Keyboard shortcuts', onclick: shortcuts }, '?'), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
 
   const tabBar = h('nav', { class: 'tabs' }), panel = h('div', { class: 'left' });
@@ -92,6 +93,6 @@ export function mountApp(root: HTMLElement) {
   });
   addEventListener('beforeunload', (e) => { if (store.project.clips.length) { e.preventDefault(); } });
 
-  // restore the latest draft
-  listProjects().then(async (l) => { if (l[0] && l[0].clips.length) { const miss = await openProject(l[0]); if (miss.length) store.say(`Some files are missing: ${miss.join(', ')}`); else store.say('Restored your last draft.'); } });
+  // start on the home screen; past edits are opened from there
+  if (!new URLSearchParams(location.search).has('nohome')) showHome(true);
 }

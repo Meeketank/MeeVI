@@ -71,6 +71,7 @@ export interface Project {
   bg: string;
   tracks: Track[]; clips: Clip[]; media: MediaItem[];
   luts?: Record<string, { name: string; size: number; data: number[] }>; // imported .cube colour tables
+  thumb?: string;                  // small preview picture for the home screen
   duck?: number;                   // 0..1, how much music drops under speech
   markers: number[];               // beat / manual markers in timeline seconds
   updated: number;
