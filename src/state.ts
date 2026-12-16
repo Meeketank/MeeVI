@@ -13,6 +13,7 @@ class Store {
   hist = new History<Project>(newProject('My first reel'));
   pool = new MediaPool();
   selected: string | null = null;
+  clipboard: Clip | null = null;
   playhead = 0;
   playing = false;
   zoom = 80;                // pixels per second

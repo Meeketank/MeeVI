@@ -14,7 +14,7 @@ export function openExport() {
   autoBr(); q.onchange = autoBr; fps.onchange = autoBr;
   const size = h('span', { class: 'hint' });
   const upd = () => { const o = outputSize(p, Number(q.value)); size.textContent = `${o.w} x ${o.h}`; }; upd(); q.addEventListener('change', upd);
-  const audio = h('input', { type: 'checkbox', checked: true });
+  const audio = h('input', { type: 'checkbox', checked: true }), norm = h('input', { type: 'checkbox', checked: true });
   const bar = h('progress', { max: 1, value: 0, style: { width: '100%', display: 'none' } });
   const note = h('div', { class: 'hint' });
   const ctl = new AbortController();
@@ -24,13 +24,13 @@ export function openExport() {
     h('p', { class: 'hint' }, 'Free, no watermark, no sign-in. Rendering happens on your device.'),
     h('label', { class: 'field' }, h('span', {}, 'Quality'), q, size), h('label', { class: 'field' }, h('span', {}, 'Frame rate'), fps),
     h('label', { class: 'field' }, h('span', {}, 'Format'), fmtSel), h('label', { class: 'field' }, h('span', {}, 'Bitrate Mbps'), br),
-    h('label', { class: 'check' }, audio, 'Include audio'), bar, note, h('div', { class: 'row2' }, go, cancel)));
+    h('label', { class: 'check' }, audio, 'Include audio'), h('label', { class: 'check' }, norm, 'Even out volume (raise quiet exports to full level)'), bar, note, h('div', { class: 'row2' }, go, cancel)));
   cancel.onclick = () => { ctl.abort(); modal.remove(); };
   go.onclick = async () => {
     if (!canExport()) { note.textContent = 'This browser cannot export video. Please use a recent Chrome, Edge or Safari.'; return; }
     go.setAttribute('disabled', ''); bar.style.display = 'block'; store.pause();
     try {
-      const r = await exportProject(store.project, store.pool, { shortSide: Number(q.value), fps: Number(fps.value), mbps: Number(br.value) || 8, format: fmtSel.value as 'mp4' | 'webm', audio: audio.checked, signal: ctl.signal, onProgress: (v, n) => { bar.value = v; note.textContent = n; } });
+      const r = await exportProject(store.project, store.pool, { shortSide: Number(q.value), fps: Number(fps.value), mbps: Number(br.value) || 8, format: fmtSel.value as 'mp4' | 'webm', audio: audio.checked, normalize: norm.checked, signal: ctl.signal, onProgress: (v, n) => { bar.value = v; note.textContent = n; } });
       download(r.blob, `${store.project.name || 'meeve'}.${r.ext}`);
       note.textContent = `Saved ${(r.blob.size / 1e6).toFixed(1)} MB. Check your downloads.`;
     } catch (e) { note.textContent = (e as Error).name === 'AbortError' ? 'Cancelled.' : `Export failed: ${(e as Error).message}`; }

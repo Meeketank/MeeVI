@@ -1,6 +1,6 @@
 import { store } from '../state';
-import { h, fmt } from './dom';
-import { activeClips } from '../engine/render';
+import { h, fmt, download } from './dom';
+import { activeClips, prepareFrame, renderFrame } from '../engine/render';
 import { replaceClip, duration } from '../model/ops';
 import { propAt, setKeyframe } from '../model/time';
 import { pickFiles } from './dom';
@@ -93,6 +93,10 @@ export function buildPreview(): HTMLElement {
     stage.onpointerup = () => { stage.onpointermove = null; store.end(); };
   };
 
+  const saveFrame = async () => {
+    const p = store.project, cv = new OffscreenCanvas(p.w, p.h); await prepareFrame(p, store.pool, store.playhead); renderFrame(cv.getContext('2d')!, p, store.pool, store.playhead);
+    download(await cv.convertToBlob({ type: 'image/png' }), `${p.name}-${store.playhead.toFixed(2)}s.png`);
+  };
   const playBtn = h('button', { class: 'play', title: 'Play or pause (Space)', onclick: () => store.toggle() }, '▶');
   const transport = h('div', { class: 'transport' },
     h('button', { class: 'tbtn', title: 'Go to start', onclick: () => store.seek(0) }, '⏮'),
@@ -101,6 +105,7 @@ export function buildPreview(): HTMLElement {
     h('button', { class: 'tbtn', title: 'Forward one frame (→)', onclick: () => store.seek(store.playhead + 1 / store.project.fps) }, '|▶'),
     h('button', { class: 'tbtn', title: 'Go to end', onclick: () => store.seek(duration(store.project)) }, '⏭'),
     time,
+    h('button', { class: 'tbtn', title: 'Save this frame as a picture', onclick: saveFrame }, '📷'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e: Event) => { store.loop = (e.target as HTMLInputElement).checked; } }), 'Loop'));
   const update = () => { time.textContent = `${fmt(store.playhead)} / ${fmt(duration(store.project))}`; playBtn.textContent = store.playing ? '⏸' : '▶'; };
   store.subscribe(() => { fit(); update(); drawOverlay(); empty.style.display = store.project.clips.length ? 'none' : 'flex'; });

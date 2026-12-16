@@ -8,7 +8,7 @@ import { baseTabs, type Tab } from './panels';
 import { extraTabs } from './tabs';
 import { openExport } from './exportDialog';
 import { openTeleprompter } from './teleprompter';
-import { ASPECTS, deleteClip, newProject, setAspect, splitClip, duplicateClip } from '../model/ops';
+import { ASPECTS, deleteClip, newProject, setAspect, splitClip, duplicateClip, pasteClip } from '../model/ops';
 import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
 
 export function mountApp(root: HTMLElement) {
@@ -79,6 +79,9 @@ export function mountApp(root: HTMLElement) {
     else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo(); }
     else if (e.key === 's' && !mod && c) store.commit(splitClip(p, c.id, store.playhead));
     else if ((e.key === 'Delete' || e.key === 'Backspace') && c) { e.preventDefault(); store.commit(deleteClip(p, c.id, e.shiftKey)); }
+    else if (mod && e.key.toLowerCase() === 'c' && c) { store.clipboard = c; store.say('Copied.'); }
+    else if (mod && e.key.toLowerCase() === 'x' && c) { store.clipboard = c; store.commit(deleteClip(p, c.id)); }
+    else if (mod && e.key.toLowerCase() === 'v' && store.clipboard) { e.preventDefault(); const r = pasteClip(p, store.clipboard, store.playhead); store.commit(r.project); store.select(r.clip.id); }
     else if (e.key === 'd' && mod && c) { e.preventDefault(); store.commit(duplicateClip(p, c.id)); }
     else if (e.key === 'ArrowLeft') store.seek(store.playhead - (e.shiftKey ? 1 : 1 / p.fps));
     else if (e.key === 'ArrowRight') store.seek(store.playhead + (e.shiftKey ? 1 : 1 / p.fps));

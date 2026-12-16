@@ -53,6 +53,7 @@ export interface Clip {
   shadow: { blur: number; x: number; y: number; color: string } | null;
   animIn: Anim | null; animOut: Anim | null; animLoop: Anim | null;
   fx: Fx[];
+  lut?: { id: string; amount: number };
   afx?: Partial<import('../engine/afx').AudioFx>; // audio effects: 8D/16D, bass, treble, reverb
   bgFill: 'none' | 'blur';        // blurred copy behind a clip that does not fill the frame
 }
@@ -69,6 +70,7 @@ export interface Project {
   w: number; h: number; fps: number;
   bg: string;
   tracks: Track[]; clips: Clip[]; media: MediaItem[];
+  luts?: Record<string, { name: string; size: number; data: number[] }>; // imported .cube colour tables
   duck?: number;                   // 0..1, how much music drops under speech
   markers: number[];               // beat / manual markers in timeline seconds
   updated: number;

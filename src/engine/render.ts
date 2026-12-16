@@ -1,3 +1,4 @@
+import { applyLut } from './lut';
 import type { Clip, Project } from '../model/types';
 import { clipEnd } from '../model/time';
 import { propAt, sourceTime } from '../model/time';
@@ -199,7 +200,7 @@ function chromaKey(ctx: OffscreenCanvasRenderingContext2D, p: Project, hex: stri
 /** Draw one clip to its own layer (full project size), or return null if nothing to draw. */
 export function drawLayer(p: Project, pool: MediaPool, c: Clip, t: number, key = 'layer'): OffscreenCanvas | null {
   const local = t - c.start;
-  const cv = scratch(p.w, p.h, key), ctx = cv.getContext('2d', { willReadFrequently: !!c.chroma })!;
+  const cv = scratch(p.w, p.h, key), ctx = cv.getContext('2d', { willReadFrequently: !!c.chroma || !!c.lut })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, p.w, p.h);
   if (c.kind === 'text') drawText(ctx, c, p, local);
   else if (c.kind === 'sticker') drawSticker(ctx, c, p, local);
@@ -215,6 +216,8 @@ export function drawLayer(p: Project, pool: MediaPool, c: Clip, t: number, key =
       g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${f.vignette})`); ctx.fillStyle = g; ctx.fillRect(0, 0, p.w, p.h);
     }
     ctx.globalCompositeOperation = 'source-over';
+    const lut = c.lut && p.luts?.[c.lut.id];
+    if (lut && c.lut!.amount > 0) { const img = ctx.getImageData(0, 0, p.w, p.h); applyLut(img, lut, c.lut!.amount); ctx.putImageData(img, 0, 0); }
     if (c.chroma) chromaKey(ctx, p, c.chroma.color, c.chroma.tol);
     if (c.masks.length) applyMasks(ctx, c, p);
   }

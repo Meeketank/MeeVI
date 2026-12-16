@@ -298,3 +298,18 @@ export function blendClips(p: Project, aId: string, bId: string, blend: Blend, o
   const nb: Clip = { ...b, trackId: lane.id, start: a.start, dur: Math.min(b.dur, a.dur), fit: 'cover', blend, opacity, transitionIn: undefined };
   return replaceClip(q, nb);
 }
+
+/** Copy of a clip placed at time t on its own track (or the nearest free spot). */
+export function pasteClip(p: Project, src: Clip, t: number): { project: Project; clip: Clip } {
+  const track = trackOf(p, src.trackId) ? src.trackId : trackForKind(p, src.kind).id;
+  const clip: Clip = { ...src, id: uid('c'), trackId: track, start: freeStart(p, track, src.dur, t), transitionIn: undefined };
+  return { project: setClips(p, [...p.clips, clip]), clip };
+}
+
+/** Split the sound of a video onto the audio track and mute the picture's own sound. */
+export function extractAudio(p: Project, id: string): Project {
+  const c = getClip(p, id); if (!c || c.kind !== 'video' || !c.mediaId) return p;
+  const track = p.tracks.find((t) => t.kind === 'audio')!;
+  const a = newClip(track.id, 'audio', freeStart(p, track.id, c.dur, c.start), c.dur, { mediaId: c.mediaId, in: c.in, speed: c.speed, speedCurve: c.speedCurve, reverse: c.reverse, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, denoise: c.denoise, afx: c.afx });
+  return replaceClip(setClips(p, [...p.clips, a]), { ...c, muted: true });
+}

@@ -1,9 +1,11 @@
 import { store } from '../state';
 import { h } from './dom';
 import { icon } from './icons';
-import { deleteClip, duplicateClip, freezeFrame, replaceClip, setSpeed, splitClip, toggleReverse, uid } from '../model/ops';
+import { extractAudio, deleteClip, duplicateClip, freezeFrame, replaceClip, setSpeed, splitClip, toggleReverse, uid } from '../model/ops';
 import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
+import { parseCube } from '../engine/lut';
+import { pickFiles } from './dom';
 import { SPATIAL_LIST, type AudioFx, type Spatial } from '../engine/afx';
 import { ANIMS_IN, ANIMS_LOOP, ANIMS_OUT, BLENDS, FONTS, FX_LIST, LOOKS, SHAPES, TEXT_ANIMS, TRANSITIONS } from '../model/presets';
 
@@ -43,6 +45,18 @@ function check(label: string, get: (c: Clip) => boolean, set: (c: Clip, v: boole
 const act = (t: string, f: () => void, cls = '', ic = '') => h('button', { class: `btn ${cls}`, onclick: f }, ic ? icon(ic, 14) : null, t);
 const section = (title: string, ...kids: (Node | null)[]) => h('details', { class: 'sec', open: true }, h('summary', {}, title), ...kids.filter(Boolean) as Node[]);
 
+function lutSection(c: Clip) {
+  const luts = Object.entries(store.project.luts ?? {});
+  const pick = h('select', { onchange: (e: Event) => { const id = (e.target as HTMLSelectElement).value; store.commit(replaceClip(store.project, { ...c, lut: id ? { id, amount: c.lut?.amount ?? 1 } : undefined })); } },
+    h('option', { value: '' }, 'None'), ...luts.map(([id, l]) => h('option', { value: id, selected: c.lut?.id === id }, l.name)));
+  const imp = act('Import .cube file', async () => {
+    const [f] = await pickFiles('.cube', false); if (!f) return;
+    try { const l = parseCube(await f.text(), f.name.replace(/\.cube$/i, '')), id = uid('lut'); store.commit(replaceClip({ ...store.project, luts: { ...store.project.luts, [id]: l } }, { ...c, lut: { id, amount: 1 } })); } catch (e) { store.say((e as Error).message); }
+  });
+  return section('Colour table (LUT)', field('Look', pick), c.lut ? plain('Strength', (x) => x.lut?.amount ?? 1, (x, v) => ({ ...x, lut: { id: x.lut!.id, amount: v } }), 0, 1, 0.01) : null, imp,
+    h('p', { class: 'hint' }, 'Film and colour-grade looks in the .cube format. Heavy on long 4K clips.'));
+}
+
 function afxSection(c: Clip) {
   const set = (patch: Partial<AudioFx>) => store.commit(replaceClip(store.project, { ...c, afx: { ...c.afx, ...patch } }));
   const num = (label: string, k: 'bass' | 'treble' | 'reverb', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
@@ -79,11 +93,12 @@ export function buildInspector(): HTMLElement {
     if (c.kind !== 'audio') kids.push(layerSection(c), animSection(c), fxSection(c));
     if (visual) {
       kids.push(section('Crop', plain('Left', (x) => x.crop.l, (x, v) => ({ ...x, crop: { ...x.crop, l: v } }), 0, 0.9, 0.01), plain('Right', (x) => x.crop.r, (x, v) => ({ ...x, crop: { ...x.crop, r: v } }), 0, 0.9, 0.01), plain('Top', (x) => x.crop.t, (x, v) => ({ ...x, crop: { ...x.crop, t: v } }), 0, 0.9, 0.01), plain('Bottom', (x) => x.crop.b, (x, v) => ({ ...x, crop: { ...x.crop, b: v } }), 0, 0.9, 0.01)));
-      kids.push(filterSection(c));
+      kids.push(filterSection(c), lutSection(c));
       kids.push(maskSection(c));
       kids.push(section('Green screen', check('Remove a colour', (x) => !!x.chroma, (x, v) => ({ ...x, chroma: v ? { color: '#00ff00', tol: 0.35 } : null })), c.chroma ? h('label', { class: 'field' }, h('span', {}, 'Colour'), h('input', { type: 'color', value: c.chroma.color, oninput: (e: Event) => edit((x) => ({ ...x, chroma: { ...x.chroma!, color: (e.target as HTMLInputElement).value } })), onchange: done })) : null, c.chroma ? plain('Strength', (x) => x.chroma!.tol, (x, v) => ({ ...x, chroma: { ...x.chroma!, tol: v } }), 0.05, 0.9, 0.01) : null));
       kids.push(section('Transition in', h('div', { class: 'chips' }, ...TRANSITIONS.map((t) => h('button', { class: `chip ${(c.transitionIn?.type ?? 'None') === t ? 'on' : ''}`, onclick: () => store.commit(replaceClip(store.project, { ...c, transitionIn: t === 'None' ? undefined : { type: t, dur: c.transitionIn?.dur ?? 0.6 } })) }, t))), c.transitionIn ? plain('Length', (x) => x.transitionIn?.dur ?? 0.6, (x, v) => ({ ...x, transitionIn: { type: x.transitionIn!.type, dur: Math.min(v, x.dur) } }), 0.1, 2, 0.05, 's') : null));
     }
+    if (c.kind === 'video') kids.push(act('Detach audio to its own track', () => store.commit(extractAudio(store.project, c.id)), 'wide'));
     if (audible) kids.push(afxSection(c));
     if (c.kind === 'video' || c.kind === 'audio') kids.push(speedSection(c));
     if (audible) kids.push(section('Audio', plain('Volume', (x) => x.volume, (x, v) => ({ ...x, volume: v }), 0, 3, 0.01), plain('Fade in', (x) => x.fadeIn, (x, v) => ({ ...x, fadeIn: v }), 0, 5, 0.1, 's'), plain('Fade out', (x) => x.fadeOut, (x, v) => ({ ...x, fadeOut: v }), 0, 5, 0.1, 's'), check('Mute', (x) => x.muted, (x, v) => ({ ...x, muted: v })), check('Reduce noise (hum and hiss filter)', (x) => x.denoise, (x, v) => ({ ...x, denoise: v }))));

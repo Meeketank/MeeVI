@@ -2,7 +2,7 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { ArrayBufferTarget as WebmTarget, Muxer as WebmMuxer } from 'webm-muxer';
 import type { Project } from '../model/types';
 import { duration } from '../model/ops';
-import { mixOffline, loadAudio } from './audio';
+import { mixOffline, loadAudio, peakOf } from './audio';
 import type { MediaPool } from './media';
 import { prepareFrame, renderFrame } from './render';
 
@@ -12,6 +12,7 @@ export interface ExportOpts {
   mbps: number;
   format: 'mp4' | 'webm';
   audio: boolean;
+  normalize?: boolean;    // scale the mix so its loudest peak sits just under full scale
   onProgress?: (done: number, note: string) => void;
   signal?: AbortSignal;
 }
@@ -49,7 +50,7 @@ export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts
 
   o.onProgress?.(0, 'Preparing audio');
   let mix: AudioBuffer | null = null;
-  if (o.audio) { await loadAudio(src, pool); mix = await mixOffline(p, pool, total); }
+  if (o.audio) { await loadAudio(src, pool); mix = await mixOffline(p, pool, total); if (o.normalize) { const pk = peakOf(mix); if (pk > 0.001) { const g = 0.95 / pk; for (let c = 0; c < mix.numberOfChannels; c++) { const d = mix.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } } } }
 
   const sr = 48000;
   const aacOk = mix && fmt === 'mp4' && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 2, bitrate: 192000 })).supported;

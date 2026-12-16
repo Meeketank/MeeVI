@@ -29,3 +29,24 @@ describe('8D and 16D orbit', () => {
     expect(Math.max(...ds) - Math.min(...ds)).toBeGreaterThan(0.2);
   });
 });
+
+import { applyLut, parseCube } from '../engine/lut';
+import { extractAudio, pasteClip } from './ops';
+
+const identity = (n: number) => { const l = [`LUT_3D_SIZE ${n}`]; for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) l.push(`${r / (n - 1)} ${g / (n - 1)} ${b / (n - 1)}`); return l.join('\n'); };
+describe('LUT', () => {
+  it('identity table leaves colours alone, inverted table flips them', () => {
+    const lut = parseCube(identity(5)), img = { data: new Uint8ClampedArray([200, 100, 50, 255]) } as ImageData;
+    applyLut(img, lut, 1); expect([...img.data].slice(0, 3).map((v) => Math.round(v / 3))).toEqual([67, 33, 17]);
+    const inv = { ...lut, data: lut.data.map((v) => 1 - v) }, i2 = { data: new Uint8ClampedArray([255, 0, 0, 255]) } as ImageData;
+    applyLut(i2, inv, 1); expect([...i2.data]).toEqual([0, 255, 255, 255]);
+  });
+  it('rejects bad files', () => { expect(() => parseCube('hello')).toThrow(); expect(() => parseCube('LUT_3D_SIZE 3\n0 0 0')).toThrow(); });
+});
+describe('copy paste and detach audio', () => {
+  it('pastes a copy after the original and detaches sound', () => {
+    const { p, a } = two(), src = getClip(p, a)!, r = pasteClip(p, src, 0);
+    expect(r.clip.id).not.toBe(a); expect(r.clip.start).toBeGreaterThanOrEqual(src.start + src.dur - 1e-6 || 0);
+    const q = extractAudio(p, a); expect(getClip(q, a)!.muted).toBe(true); expect(q.clips.filter((c) => c.kind === 'audio').length).toBe(1);
+  });
+});
