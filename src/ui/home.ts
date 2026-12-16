@@ -6,6 +6,7 @@ import { prepareFrame, renderFrame } from '../engine/render';
 import type { Project } from '../model/types';
 import { SIZE_GROUPS } from '../model/sizes';
 import { THEMES } from '../model/themes';
+import { MEE_APPS, THIS_APP } from '../apps';
 import { askSize } from './sizeDialog';
 
 let root: HTMLElement | null = null;
@@ -57,14 +58,14 @@ export async function showHome(splash = false) {
   const openFile = async () => { const [f] = await pickFiles('.meeve', false); if (!f) return; try { await open(await importProjectFile(f)); } catch (e) { store.say((e as Error).message); } };
 
   const dims = (w: number, hh: number) => { const big = Math.max(w, hh), k = 40 / big; return h('i', { style: { width: `${Math.max(8, w * k)}px`, height: `${Math.max(8, hh * k)}px` } }); };
-  const sizeTile = (pr: { id: string; label: string; note: string; w: number; h: number }) => h('button', { class: 'size', title: `${pr.w} x ${pr.h} px`, onclick: () => startNew({ w: pr.w, h: pr.h }) }, h('div', { class: 'sz-box' }, dims(pr.w, pr.h)), h('b', {}, pr.label), h('small', {}, `${pr.note}  ·  ${pr.w} x ${pr.h}`));
+  const sizeTile = (pr: { id: string; label: string; note: string; w: number; h: number }) => h('button', { class: 'size', title: `${pr.w} x ${pr.h} px`, onclick: () => startNew({ w: pr.w, h: pr.h }) }, h('div', { class: 'sz-box' }, dims(pr.w, pr.h)), h('b', {}, pr.label), h('small', {}, `${pr.note ? `${pr.note}  ·  ` : ''}${pr.w} x ${pr.h}`));
   const custom = h('button', { class: 'size custom', onclick: async () => { const r = await askSize(); if (r) startNew(r); } }, h('div', { class: 'sz-box' }, h('span', {}, '+')), h('b', {}, 'Custom size'), h('small', {}, 'px, cm, mm or inches'));
   const sizes = h('div', {}, ...SIZE_GROUPS.map((g, i) => h('div', { class: 'size-group' }, h('h4', {}, g.name), h('div', { class: 'size-grid' }, ...g.items.map(sizeTile), i === 0 ? custom : null))));
 
   const themeTile = (t: typeof THEMES[number]) => {
     const img = h('img', { alt: '' }) as HTMLImageElement, box = h('div', { class: 'theme-prev', style: { aspectRatio: `${t.w} / ${t.h}` } }, img);
     previews.push(async () => { img.src = await themePreview(t.build()); });
-    return h('button', { class: 'theme', onclick: () => { store.pool.files.clear(); store.setProject(t.build()); store.tab = 'media'; store.emit(); enterEditor(); } }, h('div', { class: 'theme-frame' }, box), h('b', {}, t.name), h('small', {}, t.note));
+    return h('button', { class: 'theme', onclick: () => { store.pool.files.clear(); store.setProject(t.build()); store.tab = 'media'; store.seek(Math.min(1.5, duration(store.project) / 2)); store.emit(); enterEditor(); } }, h('div', { class: 'theme-frame' }, box), h('b', {}, t.name), h('small', {}, t.note));
   };
   const previews: (() => Promise<void>)[] = [];
   const blank = h('button', { class: 'theme blank', onclick: () => startNew('9:16') }, h('div', { class: 'theme-frame' }, h('div', { class: 'theme-prev blank-prev' }, h('span', {}, '+'))), h('b', {}, 'Blank'), h('small', {}, 'Start from scratch'));
@@ -84,6 +85,16 @@ export async function showHome(splash = false) {
     h('div', { class: 'cta' }, h('button', { class: 'btn primary xl', onclick: () => startNew('9:16') }, '＋ New project'), h('button', { class: 'btn xl', onclick: fromVideos }, 'Start with my videos'),
       list[0] ? h('button', { class: 'btn xl', onclick: () => open(list[0]) }, `Continue: ${list[0].name}`) : null));
 
+
+  const footer = h('footer', { class: 'mee-foot', 'aria-label': 'Site' },
+    h('div', { class: 'mf-top' },
+      h('div', { class: 'mf-brand' }, h('img', { src: '/icon.svg', alt: '', width: 22, height: 22 }), 'MeeVE', h('p', {}, 'Free video editor and reels maker. Everything runs on your device. Developed by ', h('a', { href: 'https://linkedin.com/in/meeketank', target: '_blank', rel: 'noopener' }, 'Meeket Tank'), '.')),
+      h('nav', { class: 'mf-apps', 'aria-label': 'MeeApps' }, h('h4', {}, 'MeeApps'),
+        ...MEE_APPS.map((a) => a.id === THIS_APP
+          ? h('span', { class: 'mf-app here', title: 'You are here' }, h('b', {}, a.name), h('small', {}, 'You are here'))
+          : h('a', { class: `mf-app ${a.live ? '' : 'soon'}`, href: a.url, target: '_blank', rel: 'noopener', title: a.live ? a.blurb : `${a.blurb}. Not published yet.` }, h('b', {}, a.name, a.live ? ' ↗' : ''), h('small', {}, a.live ? a.blurb : 'Coming soon'))))),
+    h('p', { class: 'mf-copy' }, `© ${new Date().getFullYear()} Meeket Tank · MeeApps`));
+
   root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
     h('div', { class: 'home-in' }, hero,
       h('section', {}, h('h3', {}, 'Start with a tool'), h('div', { class: 'quick-grid' }, ...quick)),
@@ -91,7 +102,8 @@ export async function showHome(splash = false) {
       h('section', {}, h('h3', {}, 'Choose a canvas size'), sizes),
       list.length ? h('section', { class: 'recents' }, h('h3', {}, 'Your past edits'), h('div', { class: 'recent-grid' }, ...list.map(card))) : h('section', {}, h('h3', {}, 'Your past edits'), h('p', { class: 'hint' }, 'Nothing yet. Edits save in this browser automatically, so they show up here next time.')),
       h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meeve project file'),
-        cur.clips.length ? h('button', { class: 'btn primary', onclick: enterEditor }, 'Back to editing') : null)),
+        cur.clips.length ? h('button', { class: 'btn primary', onclick: enterEditor }, 'Back to editing') : null),
+      footer),
     h('div', { class: 'splash-logo' }, h('img', { src: '/icon.svg', alt: '', width: 96, height: 96 })));
   document.body.append(root); previews.forEach((f) => void f());
   if (splash) setTimeout(() => root?.classList.remove('splash'), 900);

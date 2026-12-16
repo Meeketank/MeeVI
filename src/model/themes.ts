@@ -40,7 +40,7 @@ export const THEMES: Theme[] = [
   } },
   { id: 'podcast', name: 'Podcast clip', note: 'Episode title and caption space', w: 1080, h: 1080, build: () => {
     let p = base('Podcast clip', 1080, 1080, '#0f1a24');
-    p = txt(p, 'EPISODE 12', 0.2, 6, { size: 0.04, color: '#5b8fd6', bold: true, spacing: 0.2, anim: 'fade', ...NOSTROKE, shadow: false }, { y: -0.5 });
+    p = txt(p, 'EPISODE 12', 0.2, 6, { size: 0.04, color: '#3b82f6', bold: true, spacing: 0.2, anim: 'fade', ...NOSTROKE, shadow: false }, { y: -0.5 });
     p = txt(p, 'Episode title goes here', 0.4, 5.8, { size: 0.07, color: W, bold: true, anim: 'slide up', ...NOSTROKE, shadow: false }, { y: -0.3 });
     return txt(p, 'Listen on all platforms', 1, 5, { size: 0.035, color: '#8da0b5', bold: false, anim: 'fade', ...NOSTROKE, shadow: false }, { y: 0.75 });
   } },

@@ -25,10 +25,10 @@ export const SIZE_GROUPS: { name: string; items: SizePreset[] }[] = [
     { id: '21:9', label: 'Cinema', note: '21:9', w: 2520, h: 1080 },
   ] },
   { name: 'Screen', items: [
-    { id: 'hd', label: 'Full HD', note: '1920 x 1080', w: 1920, h: 1080 },
-    { id: '4k', label: '4K UHD', note: '3840 x 2160', w: 3840, h: 2160 },
-    { id: 'thumb', label: 'YouTube thumbnail', note: '1280 x 720', w: 1280, h: 720 },
-    { id: 'fbcover', label: 'Facebook cover', note: '1640 x 624', w: 1640, h: 624 },
+    { id: 'hd', label: 'Full HD', note: '', w: 1920, h: 1080 },
+    { id: '4k', label: '4K UHD', note: '', w: 3840, h: 2160 },
+    { id: 'thumb', label: 'YouTube thumbnail', note: '', w: 1280, h: 720 },
+    { id: 'fbcover', label: 'Facebook cover', note: '', w: 1640, h: 624 },
   ] },
   { name: 'Paper (at 150 dpi)', items: [
     { id: 'a4', label: 'A4 portrait', note: '21 x 29.7 cm', w: 1240, h: 1754 },

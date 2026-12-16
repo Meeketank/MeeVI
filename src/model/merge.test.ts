@@ -71,3 +71,12 @@ describe('canvas sizes and themes', () => {
     for (const t of THEMES) { const p = t.build(); expect(p.w).toBe(t.w); expect(p.h).toBe(t.h); expect(p.clips.length).toBeGreaterThan(0); }
   });
 });
+
+import { MEE_APPS, THIS_APP } from '../apps';
+describe('MeeApps list', () => {
+  it('has the six apps, unique ids and https addresses, and includes this app', () => {
+    expect(MEE_APPS.map((a) => a.id)).toEqual(['meebi', 'meeforms', 'meesite', 'meeve', 'meepdf', 'meebg']);
+    expect(new Set(MEE_APPS.map((a) => a.url)).size).toBe(6); expect(MEE_APPS.every((a) => a.url.startsWith('https://'))).toBe(true);
+    expect(MEE_APPS.some((a) => a.id === THIS_APP)).toBe(true);
+  });
+});
