@@ -3,7 +3,7 @@ import { addStickerClip, addTextClip, clipsOn, closeGaps, duration, replaceClip,
 import { clipEnd, setKeyframe } from './time';
 
 const mainTrack = (p: Project) => p.tracks.find((t) => t.kind === 'video')!;
-const txt = (p: Project, text: string, start: number, dur: number, patch: Partial<NonNullable<Clip['text']>>, extra: Partial<Clip> = {}) => {
+export const txt = (p: Project, text: string, start: number, dur: number, patch: Partial<NonNullable<Clip['text']>>, extra: Partial<Clip> = {}) => {
   const r = addTextClip(p, text, start, dur);
   const c = { ...r.clip, start, dur, ...extra, text: { ...r.clip.text!, ...patch } };
   return replaceClip(r.project, c);

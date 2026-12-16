@@ -59,3 +59,15 @@ describe('multi clip edits', () => {
     expect(deleteClips(p, [a, b]).clips.length).toBe(0);
   });
 });
+
+import { clampSide, fromPx, toPx } from './sizes';
+import { THEMES } from './themes';
+describe('canvas sizes and themes', () => {
+  it('converts physical units to pixels', () => {
+    expect(toPx(1, 'in', 150)).toBe(150); expect(Math.round(toPx(21, 'cm', 150))).toBe(1240); expect(Math.round(toPx(210, 'mm', 150))).toBe(1240); expect(toPx(800, 'px', 300)).toBe(800);
+    expect(fromPx(300, 'in', 300)).toBe(1); expect(clampSide(10)).toBe(160); expect(clampSide(99999)).toBe(4096); expect(clampSide(1081) % 2).toBe(0);
+  });
+  it('every theme builds a project with editable text and a real canvas', () => {
+    for (const t of THEMES) { const p = t.build(); expect(p.w).toBe(t.w); expect(p.h).toBe(t.h); expect(p.clips.length).toBeGreaterThan(0); }
+  });
+});

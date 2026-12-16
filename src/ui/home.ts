@@ -1,9 +1,12 @@
 import { store } from '../state';
 import { h, pickFiles } from './dom';
-import { ASPECTS, duration, newProject, setAspect } from '../model/ops';
+import { duration, newProject, setAspect } from '../model/ops';
 import { deleteProject, importProjectFile, listProjects, openProject, saveProject } from '../storage';
 import { prepareFrame, renderFrame } from '../engine/render';
 import type { Project } from '../model/types';
+import { SIZE_GROUPS } from '../model/sizes';
+import { THEMES } from '../model/themes';
+import { askSize } from './sizeDialog';
 
 let root: HTMLElement | null = null;
 export const homeOpen = () => !!root;
@@ -27,6 +30,13 @@ async function snapshot(p: Project): Promise<string | undefined> {
   } catch { return undefined; }
 }
 
+async function themePreview(p: Project): Promise<string> {
+  const t = Math.min(duration(p) / 2, 2), k = 260 / Math.max(p.w, p.h), cv = new OffscreenCanvas(p.w, p.h);
+  renderFrame(cv.getContext('2d')!, p, store.pool, t);
+  const out = new OffscreenCanvas(Math.round(p.w * k), Math.round(p.h * k)); out.getContext('2d')!.drawImage(cv, 0, 0, out.width, out.height);
+  return URL.createObjectURL(await out.convertToBlob({ type: 'image/png' }));
+}
+
 function enterEditor() { root?.classList.add('leaving'); const r = root; root = null; setTimeout(() => r?.remove(), 260); }
 
 export async function showHome(splash = false) {
@@ -36,7 +46,7 @@ export async function showHome(splash = false) {
   if (cur.clips.length) { const thumb = await snapshot(cur); await saveProject({ ...cur, thumb: thumb ?? cur.thumb }).catch(() => undefined); }
   const list = (await listProjects().catch(() => [] as Project[])).filter((p) => p.clips.length);
 
-  const startNew = (aspect: string, tab = 'media') => { store.pool.files.clear(); store.setProject(newProject('Untitled', aspect)); store.tab = tab; store.emit(); enterEditor(); };
+  const startNew = (aspect: string | { w: number; h: number }, tab = 'media') => { store.pool.files.clear(); store.setProject(newProject('Untitled', aspect)); store.tab = tab; store.emit(); enterEditor(); };
   const fromVideos = async () => {
     const files = await pickFiles('video/*,image/*,audio/*'); if (!files.length) return;
     store.pool.files.clear(); store.setProject(newProject('Untitled', '9:16')); enterEditor();
@@ -46,10 +56,19 @@ export async function showHome(splash = false) {
   const open = async (p: Project) => { const miss = await openProject(p); enterEditor(); if (miss.length) store.say(`Some files are missing: ${miss.join(', ')}`); };
   const openFile = async () => { const [f] = await pickFiles('.meeve', false); if (!f) return; try { await open(await importProjectFile(f)); } catch (e) { store.say((e as Error).message); } };
 
-  const aspects = (['9:16', '16:9', '1:1', '4:5'] as const).map((k) => {
-    const a = ASPECTS[k], big = Math.max(a.w, a.h), [w, hh] = [(a.w / big) * 54, (a.h / big) * 54];
-    return h('button', { class: 'ratio', onclick: () => startNew(k) }, h('i', { style: { width: `${w}px`, height: `${hh}px` } }), h('b', {}, k), h('small', {}, a.label.slice(k.length + 1)));
-  });
+  const dims = (w: number, hh: number) => { const big = Math.max(w, hh), k = 40 / big; return h('i', { style: { width: `${Math.max(8, w * k)}px`, height: `${Math.max(8, hh * k)}px` } }); };
+  const sizeTile = (pr: { id: string; label: string; note: string; w: number; h: number }) => h('button', { class: 'size', title: `${pr.w} x ${pr.h} px`, onclick: () => startNew({ w: pr.w, h: pr.h }) }, h('div', { class: 'sz-box' }, dims(pr.w, pr.h)), h('b', {}, pr.label), h('small', {}, `${pr.note}  ·  ${pr.w} x ${pr.h}`));
+  const custom = h('button', { class: 'size custom', onclick: async () => { const r = await askSize(); if (r) startNew(r); } }, h('div', { class: 'sz-box' }, h('span', {}, '+')), h('b', {}, 'Custom size'), h('small', {}, 'px, cm, mm or inches'));
+  const sizes = h('div', {}, ...SIZE_GROUPS.map((g, i) => h('div', { class: 'size-group' }, h('h4', {}, g.name), h('div', { class: 'size-grid' }, ...g.items.map(sizeTile), i === 0 ? custom : null))));
+
+  const themeTile = (t: typeof THEMES[number]) => {
+    const img = h('img', { alt: '' }) as HTMLImageElement, box = h('div', { class: 'theme-prev', style: { aspectRatio: `${t.w} / ${t.h}` } }, img);
+    previews.push(async () => { img.src = await themePreview(t.build()); });
+    return h('button', { class: 'theme', onclick: () => { store.pool.files.clear(); store.setProject(t.build()); store.tab = 'media'; store.emit(); enterEditor(); } }, h('div', { class: 'theme-frame' }, box), h('b', {}, t.name), h('small', {}, t.note));
+  };
+  const previews: (() => Promise<void>)[] = [];
+  const blank = h('button', { class: 'theme blank', onclick: () => startNew('9:16') }, h('div', { class: 'theme-frame' }, h('div', { class: 'theme-prev blank-prev' }, h('span', {}, '+'))), h('b', {}, 'Blank'), h('small', {}, 'Start from scratch'));
+  const themes = h('div', { class: 'theme-grid' }, blank, ...THEMES.map(themeTile));
 
   const quick = ([['templates', 'Templates', 'Titles, slideshows, countdowns'], ['ai', 'Auto captions', 'Speech to text on your device'], ['audio', '8D and 16D audio', 'Convert any sound file'], ['audio', 'Record', 'Voice-over, camera, screen']] as const).map(([tab, t, d]) =>
     h('button', { class: 'quick', onclick: () => startNew('9:16', tab) }, h('b', {}, t), h('small', {}, d)));
@@ -68,12 +87,13 @@ export async function showHome(splash = false) {
   root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
     h('div', { class: 'home-in' }, hero,
       h('section', {}, h('h3', {}, 'Start with a tool'), h('div', { class: 'quick-grid' }, ...quick)),
-      h('section', {}, h('h3', {}, 'Choose a canvas'), h('div', { class: 'ratios' }, ...aspects)),
+      h('section', {}, h('h3', {}, 'Start from a theme'), themes),
+      h('section', {}, h('h3', {}, 'Choose a canvas size'), sizes),
       list.length ? h('section', { class: 'recents' }, h('h3', {}, 'Your past edits'), h('div', { class: 'recent-grid' }, ...list.map(card))) : h('section', {}, h('h3', {}, 'Your past edits'), h('p', { class: 'hint' }, 'Nothing yet. Edits save in this browser automatically, so they show up here next time.')),
       h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meeve project file'),
         cur.clips.length ? h('button', { class: 'btn primary', onclick: enterEditor }, 'Back to editing') : null)),
     h('div', { class: 'splash-logo' }, h('img', { src: '/icon.svg', alt: '', width: 96, height: 96 })));
-  document.body.append(root);
+  document.body.append(root); previews.forEach((f) => void f());
   if (splash) setTimeout(() => root?.classList.remove('splash'), 900);
   addEventListener('keydown', function esc(e) { if (!root) removeEventListener('keydown', esc); else if (e.key === 'Escape' && cur.clips.length) enterEditor(); });
 }

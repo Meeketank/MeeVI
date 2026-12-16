@@ -1,4 +1,5 @@
 import type { Blend, Clip, ClipKind, Filter, MediaItem, Project, Track, TrackKind } from './types';
+import { clampSide, PRESET_BY_ID } from './sizes';
 import { clipEnd, clipSourceLen, sourceSpan } from './time';
 
 let counter = 0;
@@ -19,8 +20,8 @@ const TRACK_ORDER: [TrackKind, string][] = [
   ['text', 'Text'], ['sticker', 'Stickers'], ['overlay', 'Overlay'], ['video', 'Main video'], ['audio', 'Audio'], ['music', 'Music'],
 ];
 
-export function newProject(name = 'Untitled', aspect = '9:16'): Project {
-  const a = ASPECTS[aspect] ?? ASPECTS['9:16'];
+export function newProject(name = 'Untitled', aspect: string | { w: number; h: number } = '9:16'): Project {
+  const a = typeof aspect === 'string' ? ASPECTS[aspect] ?? PRESET_BY_ID[aspect] ?? ASPECTS['9:16'] : aspect;
   return {
     id: uid('p'), name, w: a.w, h: a.h, fps: 30, bg: '#000000',
     tracks: TRACK_ORDER.map(([kind, n]) => ({ id: uid('t'), kind, name: n, muted: false, locked: false, hidden: false })),
@@ -225,8 +226,9 @@ export function closeGaps(p: Project, trackId: string): Project {
   return setClips(p, p.clips.map((c) => m.get(c.id) ?? c));
 }
 
+export function setSize(p: Project, w: number, h: number): Project { return touch({ ...p, w: clampSide(w), h: clampSide(h) }); }
 export function setAspect(p: Project, key: string): Project {
-  const a = ASPECTS[key]; return a ? touch({ ...p, w: a.w, h: a.h }) : p;
+  const a = ASPECTS[key] ?? PRESET_BY_ID[key]; return a ? touch({ ...p, w: a.w, h: a.h }) : p;
 }
 
 export interface Cell { x: number; y: number; w: number; h: number } // fractions of the canvas

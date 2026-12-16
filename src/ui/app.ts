@@ -8,7 +8,8 @@ import { baseTabs, type Tab } from './panels';
 import { extraTabs } from './tabs';
 import { openExport } from './exportDialog';
 import { openTeleprompter } from './teleprompter';
-import { ASPECTS, deleteClip, deleteClips, newProject, setAspect, splitClip, duplicateClip, pasteClip } from '../model/ops';
+import { ASPECTS, deleteClip, deleteClips, newProject, setAspect, splitClip, duplicateClip, pasteClip, setSize } from '../model/ops';
+import { askSize } from './sizeDialog';
 import { showHome } from './home';
 import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
 
@@ -19,8 +20,17 @@ export function mountApp(root: HTMLElement) {
   startAutosave(() => { saved = `Saved ${new Date().toLocaleTimeString()}`; status.textContent = saved; });
 
   const name = h('input', { class: 'pname', value: store.project.name, onchange: (e: Event) => store.commit({ ...store.project, name: (e.target as HTMLInputElement).value || 'Untitled' }) });
-  const aspect = h('select', { class: 'aspect', title: 'Canvas size', onchange: (e: Event) => store.commit(setAspect(store.project, (e.target as HTMLSelectElement).value)) },
-    ...Object.entries(ASPECTS).map(([k, v]) => h('option', { value: k }, v.label)));
+  const aspect = h('select', { class: 'aspect', title: 'Canvas size', onchange: async (e: Event) => {
+    const sel = e.target as HTMLSelectElement;
+    if (sel.value === '__custom') { const r = await askSize({ w: store.project.w, h: store.project.h }); if (r) store.commit(setSize(store.project, r.w, r.h)); lastSize = ''; syncAspect(); return; }
+    store.commit(setAspect(store.project, sel.value)); } });
+  let lastSize = '';
+  const syncAspect = () => {
+    const p = store.project; if (lastSize === `${p.w}x${p.h}`) return; lastSize = `${p.w}x${p.h}`;
+    const hit = Object.entries(ASPECTS).find(([, v]) => v.w === p.w && v.h === p.h)?.[0];
+    aspect.replaceChildren(...Object.entries(ASPECTS).map(([k, v]) => h('option', { value: k }, v.label)), ...(hit ? [] : [h('option', { value: '__current' }, `Custom ${p.w} x ${p.h}`)]), h('option', { value: '__custom' }, 'Custom size...'));
+    aspect.value = hit ?? '__current';
+  };
   const undo = h('button', { class: 'tbtn', title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, icon('undo', 18));
   const redo = h('button', { class: 'tbtn', title: 'Redo (Ctrl+Shift+Z)', onclick: () => store.redo() }, icon('redo', 18));
   const themes = ['dark', 'midnight', 'light'] as const; let ti = Math.max(0, themes.indexOf((localStorage.getItem('meeve-theme') as never) ?? 'dark'));
@@ -32,7 +42,7 @@ export function mountApp(root: HTMLElement) {
     const list = await listProjects();
     const modal = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === modal) modal.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Projects'),
       h('div', { class: 'row2' },
-        h('button', { class: 'btn primary', onclick: () => { store.setProject(newProject('Untitled', aspect.value)); store.pool.files.clear(); modal.remove(); } }, 'New project'),
+        h('button', { class: 'btn primary', onclick: () => { store.setProject(newProject('Untitled', { w: store.project.w, h: store.project.h })); store.pool.files.clear(); modal.remove(); } }, 'New project'),
         h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('.meeve'); if (!f) return; try { const p = await importProjectFile(f); await openProject(p); modal.remove(); } catch (e) { store.say((e as Error).message); } } }, 'Open .meeve file'),
         h('button', { class: 'btn', onclick: async () => download(await exportProjectFile(store.project), `${store.project.name}.meeve`) }, 'Save project file')),
       h('p', { class: 'hint' }, 'Drafts save to this browser automatically. The project file includes your media so you can open it on another device.'),
@@ -65,7 +75,7 @@ export function mountApp(root: HTMLElement) {
     h('button', { class: 'fab alt', title: 'Edit selected clip', onclick: () => { document.body.classList.toggle('insp-open'); document.body.classList.remove('sheet'); } }, icon('edit', 20)));
   root.append(top, main, buildTimeline(), toast, mob);
   drawTabs(); drawLeft();
-  store.subscribe(() => { undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; aspect.value = Object.entries(ASPECTS).find(([, v]) => v.w === store.project.w && v.h === store.project.h)?.[0] ?? '9:16'; });
+  store.subscribe(() => { syncAspect(); undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; });
   store.emit(); store.draw();
 
   // drop files anywhere
