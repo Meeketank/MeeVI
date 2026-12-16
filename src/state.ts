@@ -5,6 +5,7 @@ import { MediaPool } from './engine/media';
 import { renderFrame, prepareFrame } from './engine/render';
 import { scheduleMix, loadAudio } from './engine/audio';
 import { sourceTime } from './model/time';
+import { ensureMask, maskPending } from './ai/segment';
 
 type Listener = () => void;
 
@@ -62,6 +63,7 @@ class Store {
       if (cv.width !== p.w || cv.height !== p.h) { cv.width = p.w; cv.height = p.h; }
       const ctx = cv.getContext('2d')!;
       if (!this.playing) await prepareFrame(p, this.pool, this.playhead);
+      else for (const c of p.clips) if (c.cutout && c.kind === 'video' && this.playhead >= c.start && this.playhead < c.start + c.dur && !maskPending(c.id)) { const v = this.pool.video(c); if (v) void ensureMask(this.pool, c, v, Math.round(this.playhead * 1000)); }
       renderFrame(ctx, p, this.pool, this.playhead);
     } finally { this.drawing = false; if (this.again) { this.again = false; this.draw(); } }
   }
@@ -135,6 +137,16 @@ class Store {
       } catch (e) { this.say(`Could not open ${f.name}: ${(e as Error).message}`); }
     }
     if (first) { this.select(first); this.seek(getClip(this.project, first)!.start); }
+  }
+  /** Add generated or recorded media (blob) to the library and the timeline. */
+  async addBlob(blob: Blob, name: string, track: 'audio' | 'music' | 'video' | 'overlay', start = this.playhead) {
+    const m = await this.pool.add(blob, name);
+    let p = addMedia(this.project, m);
+    const tr = p.tracks.find((t) => t.kind === track)!;
+    const r = addMediaClip(p, m, tr.id, start); p = r.project;
+    this.commit(p); this.persistMedia(m.id); this.select(r.clip.id);
+    if (m.kind !== 'image') this.pool.audio(m.id).then(() => this.emit()).catch(() => undefined);
+    return r.clip;
   }
   addToTimeline(m: MediaItem) { const r = addMediaClip(this.project, m, undefined, this.playhead); this.commit(r.project); this.select(r.clip.id); }
 

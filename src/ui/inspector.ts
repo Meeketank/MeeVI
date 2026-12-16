@@ -1,5 +1,6 @@
 import { store } from '../state';
 import { h } from './dom';
+import { icon } from './icons';
 import { deleteClip, duplicateClip, freezeFrame, replaceClip, setSpeed, splitClip, toggleReverse, uid } from '../model/ops';
 import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
@@ -13,7 +14,8 @@ function slider(label: string, get: () => number, set: (v: number) => void, min:
   const val = get();
   const out = h('output', {}, `${round(val)}${unit}`);
   const inp = h('input', { type: 'range', min, max, step, value: val });
-  inp.oninput = () => { const v = Number(inp.value); out.textContent = `${round(v)}${unit}`; set(v); };
+  const fill = () => inp.style.setProperty('--p', `${((Number(inp.value) - min) / (max - min)) * 100}%`); fill();
+  inp.oninput = () => { const v = Number(inp.value); out.textContent = `${round(v)}${unit}`; fill(); set(v); };
   inp.onchange = done;
   const kfs = key ? c.keyframes[key] : undefined;
   const has = !!kfs?.some((k) => Math.abs(k.t - local) < 0.03);
@@ -37,7 +39,7 @@ function check(label: string, get: (c: Clip) => boolean, set: (c: Clip, v: boole
   const i = h('input', { type: 'checkbox', checked: get(store.clip!) }); i.onchange = () => { store.begin(); edit((c) => set(c, i.checked)); done(); };
   return h('label', { class: 'check' }, i, label);
 }
-const act = (t: string, f: () => void, cls = '') => h('button', { class: `btn ${cls}`, onclick: f }, t);
+const act = (t: string, f: () => void, cls = '', ic = '') => h('button', { class: `btn ${cls}`, onclick: f }, ic ? icon(ic, 14) : null, t);
 const section = (title: string, ...kids: (Node | null)[]) => h('details', { class: 'sec', open: true }, h('summary', {}, title), ...kids.filter(Boolean) as Node[]);
 
 export function buildInspector(): HTMLElement {
@@ -56,8 +58,8 @@ export function buildInspector(): HTMLElement {
     const kids: (Node | null)[] = [];
     kids.push(h('div', { class: 'actions' },
       act('Split', () => store.commit(splitClip(store.project, c.id, store.playhead)), ''),
-      act('Duplicate', () => store.commit(duplicateClip(store.project, c.id))),
-      act('Delete', () => store.commit(deleteClip(store.project, c.id)), 'danger'),
+      act('Duplicate', () => store.commit(duplicateClip(store.project, c.id)), '', 'copy'),
+      act('Delete', () => store.commit(deleteClip(store.project, c.id)), 'danger', 'trash'),
       act('Ripple delete', () => store.commit(deleteClip(store.project, c.id, true)), 'danger')));
     kids.push(h('div', { class: 'meta' }, `Start ${c.start.toFixed(2)}s, length ${c.dur.toFixed(2)}s, ends ${clipEnd(c).toFixed(2)}s`));
     if (c.kind === 'text' && c.text) kids.push(textSection(c));

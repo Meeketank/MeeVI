@@ -22,6 +22,7 @@ export interface TextStyle {
   text: string; font: string; size: number; color: string; bold: boolean; italic: boolean;
   align: 'left' | 'center' | 'right'; stroke: string; strokeW: number; bg: string;
   shadow: boolean; anim: string; // in/out animation preset name
+  hl?: { from: number; to: number; color: string }; // highlighted character range (karaoke captions)
 }
 
 export interface Clip {
@@ -67,6 +68,7 @@ export interface Project {
   w: number; h: number; fps: number;
   bg: string;
   tracks: Track[]; clips: Clip[]; media: MediaItem[];
+  duck?: number;                   // 0..1, how much music drops under speech
   markers: number[];               // beat / manual markers in timeline seconds
   updated: number;
 }

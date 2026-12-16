@@ -6,7 +6,7 @@ import type { Clip, Track } from '../model/types';
 
 const LABEL_W = 112;
 const ROW_H = (t: Track) => (t.kind === "video" || t.kind === "overlay" ? 54 : 34);
-const COLORS: Record<string, string> = { video: '#3b82f6', image: '#14b8a6', audio: '#f59e0b', text: '#a855f7', sticker: '#ec4899' };
+const COLORS: Record<string, string> = { video: 'var(--c-video)', image: 'var(--c-image)', audio: 'var(--c-audio)', music: 'var(--c-music)', text: 'var(--c-text)', sticker: 'var(--c-sticker)' };
 
 export function buildTimeline(): HTMLElement {
   const root = h('div', { class: 'tl' });
@@ -19,7 +19,7 @@ export function buildTimeline(): HTMLElement {
     const width = total * z;
     bar.replaceChildren(
       h('span', { class: 'time', id: 'tl-time' }, `${fmt(store.playhead)} / ${fmt(duration(p))}`),
-      btn('−', 'Zoom out', () => { store.zoom = Math.max(10, z / 1.4); store.emit(); }),
+      btn('−', 'Zoom out (-)', () => { store.zoom = Math.max(10, z / 1.4); store.emit(); }),
       btn('+', 'Zoom in', () => { store.zoom = Math.min(600, z * 1.4); store.emit(); }),
       btn('Fit', 'Fit the whole timeline', () => { store.zoom = Math.max(10, (scroll.clientWidth - LABEL_W - 20) / Math.max(1, duration(p))); store.emit(); }),
       btn('Add track', 'Add a layer', () => { const k = prompt('Layer type: video, overlay, text, sticker, audio, music', 'overlay') as never; if (k && ['video', 'overlay', 'text', 'sticker', 'audio', 'music'].includes(k)) store.commit(addTrack(p, k)); }),
@@ -43,7 +43,7 @@ export function buildTimeline(): HTMLElement {
   function trackRow(t: Track, z: number, width: number) {
     const row = h('div', { class: `row ${t.hidden ? 'off' : ''}`, 'data-track': t.id, style: { height: `${ROW_H(t)}px` } });
     const label = h('div', { class: 'row-label' },
-      h('span', { class: 'rn' }, t.name),
+      h('i', { class: `dot k-${t.kind}` }), h('span', { class: 'rn' }, t.name),
       h('button', { title: t.kind === 'audio' || t.kind === 'music' ? 'Mute track' : 'Hide track', class: t.muted || t.hidden ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? (t.kind === 'audio' || t.kind === 'music' ? { ...x, muted: !x.muted } : { ...x, hidden: !x.hidden }) : x)) }) }, t.kind === 'audio' || t.kind === 'music' ? '🔇' : '👁'),
       h('button', { title: 'Lock track', class: t.locked ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? { ...x, locked: !x.locked } : x)) }) }, '🔒'));
     const lane = h('div', { class: 'lane', style: { width: `${width}px` } });
@@ -56,7 +56,7 @@ export function buildTimeline(): HTMLElement {
   function clipEl(c: Clip, t: Track, z: number) {
     const m = store.project.media.find((x) => x.id === c.mediaId);
     const label = c.kind === 'text' ? c.text?.text ?? '' : c.kind === 'sticker' ? (c.emoji?.startsWith('svg:') ? c.emoji.slice(4) : c.emoji ?? '') : m?.name ?? c.kind;
-    const el = h('div', { class: `clip ${c.kind} ${store.selected === c.id ? 'sel' : ''}`, 'data-id': c.id, style: { left: `${c.start * z}px`, width: `${Math.max(6, c.dur * z)}px`, background: COLORS[c.kind] } });
+    const el = h('div', { class: `clip ${c.kind} ${store.selected === c.id ? 'sel' : ''}`, 'data-id': c.id, style: { left: `${c.start * z}px`, width: `${Math.max(6, c.dur * z)}px`, background: COLORS[c.kind === 'audio' && t.kind === 'music' ? 'music' : c.kind] } });
     const cvs = h('canvas', { class: 'clip-art', width: Math.max(1, Math.round(c.dur * z)), height: 40 });
     el.append(cvs, h('span', { class: 'cl' }, `${c.reverse ? '⏪ ' : ''}${c.freeze ? '❄ ' : ''}${c.speed !== 1 || c.speedCurve ? '⚡ ' : ''}${label}`), h('i', { class: 'h l' }), h('i', { class: 'h r' }));
     if (c.transitionIn && c.transitionIn.type !== 'None') el.append(h('b', { class: 'tr', title: c.transitionIn.type }, '⧓'));

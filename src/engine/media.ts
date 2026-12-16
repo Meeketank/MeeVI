@@ -34,6 +34,8 @@ export class MediaPool {
   private peaks = new Map<string, Float32Array>();
   private thumbs = new Map<string, ImageBitmap[]>();
   silent = new Set<string>();
+  masks = new Map<string, OffscreenCanvas>();   // person cutout masks by clip id
+  private cleaned = new Map<string, AudioBuffer>();
   private audioCtx?: AudioContext;
 
   get ctx(): AudioContext { return (this.audioCtx ??= new AudioContext()); }
@@ -90,6 +92,17 @@ export class MediaPool {
   }
   setAudio(mediaId: string, b: AudioBuffer) { this.buffers.set(mediaId, b); this.reversed.delete(mediaId); this.peaks.delete(mediaId); }
   cachedAudio(mediaId: string) { return this.buffers.get(mediaId); }
+
+  /** Noise-reduced copy of a media's audio (computed once, then cached). */
+  async clean(mediaId: string): Promise<AudioBuffer> {
+    const have = this.cleaned.get(mediaId); if (have) return have;
+    const b = await this.audio(mediaId);
+    const { denoiseChannel } = await import('../ai/analysis');
+    const out = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate });
+    for (let c = 0; c < b.numberOfChannels; c++) { out.copyToChannel(denoiseChannel(b.getChannelData(c), 1) as Float32Array<ArrayBuffer>, c); await new Promise((r) => setTimeout(r, 0)); }
+    this.cleaned.set(mediaId, out); return out;
+  }
+  cachedClean(mediaId: string) { return this.cleaned.get(mediaId); }
 
   reversedAudio(mediaId: string): AudioBuffer | undefined {
     const b = this.buffers.get(mediaId); if (!b) return undefined;

@@ -5,6 +5,7 @@ import { ILLUSTRATIONS } from '../model/presets';
 import { animMods } from './anim';
 import type { MediaPool } from './media';
 import { seekVideo } from './media';
+import { ensureMask } from '../ai/segment';
 
 export const ILLU_PREFIX = 'svg:';
 
@@ -123,10 +124,19 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
     ctx.roundRect(bx - pad, top - lh / 2 - pad / 2, mw + pad * 2, words.length * lh + pad, fs * 0.2); ctx.fill();
   }
   if (s.shadow) { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = fs * 0.12; ctx.shadowOffsetY = fs * 0.04; }
+  let cursor = 0;
   words.forEach((w, i) => {
     const y = top + i * lh;
     if (s.stroke && s.strokeW) { ctx.lineWidth = s.strokeW * p.h * 2; ctx.strokeStyle = s.stroke; ctx.lineJoin = 'round'; ctx.strokeText(w, xAnchor, y); }
     ctx.fillStyle = s.color; ctx.fillText(w, xAnchor, y);
+    const at = shown.indexOf(w, cursor); const lineStart = at < 0 ? cursor : at; cursor = lineStart + w.length;
+    if (s.hl && s.hl.to > lineStart && s.hl.from < lineStart + w.length) {
+      const a = Math.max(0, s.hl.from - lineStart), b = Math.min(w.length, s.hl.to - lineStart), full = ctx.measureText(w).width, pre = ctx.measureText(w.slice(0, a)).width, seg = w.slice(a, b);
+      const x0 = s.align === 'left' ? xAnchor : s.align === 'right' ? xAnchor - full : xAnchor - full / 2;
+      ctx.save(); ctx.textAlign = 'left';
+      if (s.stroke && s.strokeW) { ctx.lineWidth = s.strokeW * p.h * 2; ctx.strokeStyle = s.stroke; ctx.strokeText(seg, x0 + pre, y); }
+      ctx.fillStyle = s.hl.color; ctx.fillText(seg, x0 + pre, y); ctx.restore();
+    }
   });
   ctx.restore();
 }
@@ -193,8 +203,8 @@ export function drawLayer(p: Project, pool: MediaPool, c: Clip, t: number, key =
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, p.w, p.h);
   if (c.kind === 'text') drawText(ctx, c, p, local);
   else if (c.kind === 'sticker') drawSticker(ctx, c, p, local);
-  else if (c.kind === 'image') { const im = c.mediaId ? pool.image(c.mediaId) : undefined; if (!im) return null; drawSource(ctx, c, p, im as Src, local); }
-  else if (c.kind === 'video') { const v = pool.video(c); if (!v || v.readyState < 2) return null; drawSource(ctx, c, p, v, local); }
+  else if (c.kind === 'image') { const im = c.mediaId ? pool.image(c.mediaId) : undefined; if (!im) return null; drawSource(ctx, c, p, c.cutout ? cutout(pool, c, im as Src) : (im as Src), local); }
+  else if (c.kind === 'video') { const v = pool.video(c); if (!v || v.readyState < 2) return null; drawSource(ctx, c, p, c.cutout ? cutout(pool, c, v) : v, local); }
   else return null;
   if (c.kind === 'video' || c.kind === 'image') {
     const f = c.filter;
@@ -209,6 +219,16 @@ export function drawLayer(p: Project, pool: MediaPool, c: Clip, t: number, key =
     if (c.masks.length) applyMasks(ctx, c, p);
   }
   return cv;
+}
+
+/** The source with everything except the person made transparent. */
+function cutout(pool: MediaPool, c: Clip, src: Src): Src {
+  const m = pool.masks.get(c.id), { w, h } = srcSize(src);
+  if (!m || m.width < 2) return src;
+  const t = scratch(w, h, 'cutout'), g = t.getContext('2d')!;
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  return t as unknown as Src;
 }
 
 export function clipAlpha(c: Clip, t: number): number {
@@ -344,6 +364,7 @@ export async function prepareFrame(p: Project, pool: MediaPool, t: number) {
   const jobs: Promise<void>[] = [];
   const seek = (c: Clip, at: number) => { const v = pool.video(c); if (v) jobs.push(seekVideo(v, sourceTime(c, Math.min(Math.max(at - c.start, 0), c.dur - 1e-3)))); };
   for (const c of p.clips) {
+    if (c.kind === 'image' && c.cutout && c.mediaId && t >= c.start && t < clipEnd(c)) { const im = pool.image(c.mediaId); if (im) jobs.push(ensureMask(pool, c, im, 0)); }
     if (c.kind !== 'video' || t < c.start - 1e-9 || t >= clipEnd(c)) continue;
     seek(c, t);
     const tr = c.transitionIn;
@@ -353,4 +374,6 @@ export async function prepareFrame(p: Project, pool: MediaPool, t: number) {
     }
   }
   await Promise.all(jobs);
+  const cut = p.clips.filter((c) => c.kind === 'video' && c.cutout && t >= c.start && t < clipEnd(c));
+  await Promise.all(cut.map((c) => { const v = pool.video(c); return v ? ensureMask(pool, c, v, Math.round(t * 1000)) : undefined; }));
 }

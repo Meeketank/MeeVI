@@ -3,6 +3,7 @@ import { h, fmt } from './dom';
 import { activeClips } from '../engine/render';
 import { replaceClip, duration } from '../model/ops';
 import { propAt, setKeyframe } from '../model/time';
+import { pickFiles } from './dom';
 import type { Clip } from '../model/types';
 
 /** Rough bounding box of a clip in project pixels (centre and half-size). */
@@ -26,7 +27,9 @@ export function buildPreview(): HTMLElement {
   store.canvas = canvas;
   const overlay = h('div', { class: 'overlay' });
   const stage = h('div', { class: 'stage' }, canvas, overlay);
-  const wrap = h('div', { class: 'stage-wrap' }, stage);
+  const empty = h('div', { class: 'stage-empty' }, h('b', {}, 'Start your video'), h('span', {}, 'Drop videos, photos or music here, or pick them from your device.'),
+    h('button', { class: 'btn primary', onclick: async () => { const f = await pickFiles('video/*,image/*,audio/*'); if (f.length) store.importFiles(f); } }, 'Import media'));
+  const wrap = h('div', { class: 'stage-wrap' }, stage, empty);
   const time = h('span', { class: 'time' });
 
   const fit = () => {
@@ -100,7 +103,7 @@ export function buildPreview(): HTMLElement {
     time,
     h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e: Event) => { store.loop = (e.target as HTMLInputElement).checked; } }), 'Loop'));
   const update = () => { time.textContent = `${fmt(store.playhead)} / ${fmt(duration(store.project))}`; playBtn.textContent = store.playing ? '⏸' : '▶'; };
-  store.subscribe(() => { fit(); update(); drawOverlay(); });
+  store.subscribe(() => { fit(); update(); drawOverlay(); empty.style.display = store.project.clips.length ? 'none' : 'flex'; });
   store.onTick(() => { update(); if (!store.playing) drawOverlay(); else overlay.replaceChildren(); });
   update();
   return h('div', { class: 'preview' }, wrap, transport);

@@ -244,12 +244,13 @@ export const LAYOUTS: Record<string, { cells: Cell[]; style?: 'pip' }> = {
 };
 
 /** Put clips into the cells of a layout, cropping each to fill its cell. Clips are laid out in the order given. */
-export function applyLayout(p: Project, ids: string[], name: string): Project {
+export function applyLayout(p: Project, ids: string[], name: string, gap = 0): Project {
   const lay = LAYOUTS[name]; if (!lay) return p;
   let out = p;
   ids.slice(0, lay.cells.length).forEach((id, i) => {
     const c = getClip(out, id); if (!c) return;
-    const m = out.media.find((q) => q.id === c.mediaId); const cell = lay.cells[i];
+    const m = out.media.find((q) => q.id === c.mediaId); const raw = lay.cells[i], g = lay.style === 'pip' ? 0 : gap / 2;
+    const cell = { x: raw.x + g, y: raw.y + g, w: raw.w - g * 2, h: raw.h - g * 2 };
     const sw = m?.w || p.w, sh = m?.h || p.h, ca = (cell.w * p.w) / (cell.h * p.h), sa = sw / sh;
     const crop = { l: 0, t: 0, r: 0, b: 0 };
     if (sa > ca) { const cut = (1 - ca / sa) / 2; crop.l = cut; crop.r = cut; } else { const cut = (1 - sa / ca) / 2; crop.t = cut; crop.b = cut; }
@@ -259,5 +260,23 @@ export function applyLayout(p: Project, ids: string[], name: string): Project {
     out = replaceClip(out, { ...c, crop, fit: 'contain', scale, x: (cell.x + cell.w / 2) * 2 - 1, y: (cell.y + cell.h / 2) * 2 - 1, rotation: 0, keyframes: {},
       shape: pip ? 'rounded' : 'rect', border: pip ? { w: 1.2, color: '#ffffff' } : null, shadow: pip ? { blur: 1, x: 0, y: 0.4, color: 'rgba(0,0,0,.5)' } : null });
   });
+  return out;
+}
+
+/** Remove time ranges (timeline seconds) from the clip, closing the gaps. Ranges must not overlap. */
+export function removeRanges(p: Project, clipId: string, ranges: { start: number; end: number }[]): Project {
+  let out = p;
+  const sorted = [...ranges].sort((a, b) => b.start - a.start); // last first so earlier times stay valid
+  for (const r of sorted) {
+    const track = getClip(out, clipId)?.trackId;
+    const hit = out.clips.find((c) => c.trackId === track && r.start >= c.start - 1e-6 && r.end <= clipEnd(c) + 1e-6 && (c.id === clipId || c.mediaId === getClip(p, clipId)?.mediaId));
+    if (!hit) continue;
+    let q = splitClip(out, hit.id, r.end);
+    const left = q.clips.find((c) => c.trackId === hit.trackId && Math.abs(clipEnd(c) - r.end) < 1e-6 && c.start < r.end);
+    if (!left) { q = out; continue; }
+    q = splitClip(q, left.id, r.start);
+    const mid = q.clips.find((c) => c.trackId === hit.trackId && Math.abs(c.start - r.start) < 1e-6 && Math.abs(clipEnd(c) - r.end) < 1e-6);
+    out = mid ? deleteClip(q, mid.id, true) : q;
+  }
   return out;
 }

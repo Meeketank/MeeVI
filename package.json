@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predev": "node scripts/assets.mjs",
+    "prebuild": "node scripts/assets.mjs"
   },
   "devDependencies": {
     "typescript": "7.0.2",
@@ -16,6 +18,10 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "@imgly/background-removal": "1.7.0",
+    "@mediapipe/tasks-vision": "1.4.0",
+    "kokoro-js": "1.2.1",
     "mp4-muxer": "5.2.2",
     "webm-muxer": "5.1.4"
   }

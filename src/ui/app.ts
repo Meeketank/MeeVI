@@ -1,5 +1,6 @@
 import { store } from '../state';
 import { h, download, pickFiles } from './dom';
+import { icon } from './icons';
 import { buildTimeline } from './timeline';
 import { buildPreview } from './preview';
 import { buildInspector } from './inspector';
@@ -18,8 +19,12 @@ export function mountApp(root: HTMLElement) {
   const name = h('input', { class: 'pname', value: store.project.name, onchange: (e: Event) => store.commit({ ...store.project, name: (e.target as HTMLInputElement).value || 'Untitled' }) });
   const aspect = h('select', { class: 'aspect', title: 'Canvas size', onchange: (e: Event) => store.commit(setAspect(store.project, (e.target as HTMLSelectElement).value)) },
     ...Object.entries(ASPECTS).map(([k, v]) => h('option', { value: k }, v.label)));
-  const undo = h('button', { class: 'tbtn', title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, '↶');
-  const redo = h('button', { class: 'tbtn', title: 'Redo (Ctrl+Shift+Z)', onclick: () => store.redo() }, '↷');
+  const undo = h('button', { class: 'tbtn', title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, icon('undo', 18));
+  const redo = h('button', { class: 'tbtn', title: 'Redo (Ctrl+Shift+Z)', onclick: () => store.redo() }, icon('redo', 18));
+  const themes = ['dark', 'midnight', 'light'] as const; let ti = Math.max(0, themes.indexOf((localStorage.getItem('meeve-theme') as never) ?? 'dark'));
+  const applyTheme = () => { document.documentElement.dataset.theme = themes[ti]; localStorage.setItem('meeve-theme', themes[ti]); };
+  applyTheme();
+  const themeBtn = h('button', { class: 'tbtn', title: 'Change theme', onclick: () => { ti = (ti + 1) % themes.length; applyTheme(); } }, icon('sun', 18));
 
   const projects = async () => {
     const list = await listProjects();
@@ -37,18 +42,21 @@ export function mountApp(root: HTMLElement) {
   };
 
   const top = h('header', { class: 'top' }, h('div', { class: 'logo' }, h('span', {}, 'M'), 'MeeVE'), name, aspect, undo, redo, status,
-    h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
+    h('span', { class: 'sp' }), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
 
   const tabBar = h('nav', { class: 'tabs' }), panel = h('div', { class: 'left' });
   const drawTabs = () => {
-    tabBar.replaceChildren(...tabs.map((t) => h('button', { class: `tab ${store.tab === t.id ? 'on' : ''}`, onclick: () => { store.tab = t.id; drawLeft(); drawTabs(); } }, h('i', {}, t.icon), h('span', {}, t.label))));
+    tabBar.replaceChildren(...tabs.map((t) => h('button', { class: `tab ${store.tab === t.id ? 'on' : ''}`, onclick: () => { store.tab = t.id; drawLeft(); drawTabs(); } }, h('i', { class: `ic c-${t.id}` }, icon(t.id, 20)), h('span', {}, t.label))));
   };
   const built = new Map<string, HTMLElement>();
   const drawLeft = () => { const t = tabs.find((x) => x.id === store.tab) ?? tabs[0]; let el = built.get(t.id); if (!el) { el = t.build(); built.set(t.id, el); } panel.replaceChildren(el); };
 
   const toast = h('div', { class: 'toast' });
   const main = h('div', { class: 'main' }, h('aside', { class: 'side' }, tabBar, panel), buildPreview(), h('aside', { class: 'insp' }, buildInspector()));
-  root.append(top, main, buildTimeline(), toast);
+  const mob = h('div', { class: 'mobile-bar' },
+    h('button', { class: 'fab', title: 'Add media, text, effects', onclick: () => { document.body.classList.toggle('sheet'); document.body.classList.remove('insp-open'); } }, icon('plus', 22)),
+    h('button', { class: 'fab alt', title: 'Edit selected clip', onclick: () => { document.body.classList.toggle('insp-open'); document.body.classList.remove('sheet'); } }, icon('edit', 20)));
+  root.append(top, main, buildTimeline(), toast, mob);
   drawTabs(); drawLeft();
   store.subscribe(() => { undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; aspect.value = Object.entries(ASPECTS).find(([, v]) => v.w === store.project.w && v.h === store.project.h)?.[0] ?? '9:16'; });
   store.emit(); store.draw();
