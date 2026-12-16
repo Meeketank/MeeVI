@@ -1,0 +1,61 @@
+export type TrackKind = 'video' | 'overlay' | 'sticker' | 'text' | 'music' | 'audio';
+export type ClipKind = 'video' | 'image' | 'audio' | 'text' | 'sticker';
+export type Ease = 'linear' | 'ease' | 'hold';
+export type AnimProp = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'volume';
+
+export interface Keyframe { t: number; v: number; ease: Ease }
+export interface SpeedPoint { t: number; v: number } // t 0..1 of the clip, v speed multiplier
+
+export interface Filter {
+  brightness: number; contrast: number; saturation: number; hue: number;
+  blur: number; sepia: number; gray: number; temperature: number; vignette: number;
+  preset: string; // name of a built-in look, '' for none
+}
+export interface Mask { id: string; type: 'blur' | 'mosaic'; x: number; y: number; w: number; h: number; amount: number }
+export interface Transition { type: string; dur: number }
+
+export interface TextStyle {
+  text: string; font: string; size: number; color: string; bold: boolean; italic: boolean;
+  align: 'left' | 'center' | 'right'; stroke: string; strokeW: number; bg: string;
+  shadow: boolean; anim: string; // in/out animation preset name
+}
+
+export interface Clip {
+  id: string; trackId: string; kind: ClipKind;
+  mediaId?: string;
+  start: number; dur: number;      // timeline seconds
+  in: number;                      // source in point (seconds)
+  speed: number;                   // constant speed multiplier
+  speedCurve?: SpeedPoint[];       // overrides speed when present
+  reverse: boolean;
+  freeze: boolean;                 // hold a single source frame
+  x: number; y: number; scale: number; rotation: number; opacity: number; // x,y: -1..1 of canvas, 0 centre
+  flipX: boolean; flipY: boolean;
+  fit: 'contain' | 'cover';
+  crop: { l: number; t: number; r: number; b: number };
+  keyframes: Partial<Record<AnimProp, Keyframe[]>>;
+  filter: Filter;
+  masks: Mask[];
+  transitionIn?: Transition;
+  volume: number; fadeIn: number; fadeOut: number; muted: boolean; denoise: boolean;
+  text?: TextStyle;
+  emoji?: string;
+  chroma?: { color: string; tol: number } | null;
+  cutout?: boolean;               // background removed (uses processed media)
+}
+
+export interface Track { id: string; kind: TrackKind; name: string; muted: boolean; locked: boolean; hidden: boolean }
+
+export interface MediaItem {
+  id: string; name: string; kind: 'video' | 'image' | 'audio';
+  dur: number; w: number; h: number; hasAudio: boolean;
+}
+
+export interface Project {
+  id: string; name: string;
+  w: number; h: number; fps: number;
+  bg: string;
+  tracks: Track[]; clips: Clip[]; media: MediaItem[];
+  markers: number[];               // beat / manual markers in timeline seconds
+  updated: number;
+}

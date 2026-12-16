@@ -1,0 +1,111 @@
+import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { ArrayBufferTarget as WebmTarget, Muxer as WebmMuxer } from 'webm-muxer';
+import type { Project } from '../model/types';
+import { duration } from '../model/ops';
+import { mixOffline, loadAudio } from './audio';
+import type { MediaPool } from './media';
+import { prepareFrame, renderFrame } from './render';
+
+export interface ExportOpts {
+  shortSide: number;      // 480 .. 2160
+  fps: number;
+  mbps: number;
+  format: 'mp4' | 'webm';
+  audio: boolean;
+  onProgress?: (done: number, note: string) => void;
+  signal?: AbortSignal;
+}
+
+export const canExport = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+
+export function outputSize(p: Project, shortSide: number) {
+  const k = shortSide / Math.min(p.w, p.h);
+  const even = (n: number) => Math.max(2, Math.round((n * k) / 2) * 2);
+  return { w: even(p.w), h: even(p.h) };
+}
+
+async function pickVideoCodec(fmt: 'mp4' | 'webm', w: number, h: number, fps: number, bitrate: number) {
+  const list = fmt === 'mp4'
+    ? [['avc1.640033', 'avc'], ['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42001f', 'avc']]
+    : [['vp09.00.40.08', 'vp9'], ['vp8', 'vp8']];
+  for (const [codec, mux] of list) {
+    const cfg = { codec, width: w, height: h, bitrate, framerate: fps } as VideoEncoderConfig;
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { cfg, mux }; } catch { /* try next */ }
+  }
+  return null;
+}
+
+export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts): Promise<{ blob: Blob; ext: string; mime: string }> {
+  if (!canExport()) throw new Error('This browser cannot export video yet. Use a recent Chrome, Edge, or Safari 16.4 or newer.');
+  const { w, h } = outputSize(src, o.shortSide);
+  const p: Project = { ...src, w, h };
+  const total = duration(p); if (total <= 0) throw new Error('The timeline is empty.');
+  const frames = Math.ceil(total * o.fps);
+  const bitrate = Math.round(o.mbps * 1e6);
+  let fmt = o.format;
+  let picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate);
+  if (!picked && fmt === 'mp4') { fmt = 'webm'; picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate); }
+  if (!picked) throw new Error(`This browser cannot encode ${w}x${h} video. Try a lower quality.`);
+
+  o.onProgress?.(0, 'Preparing audio');
+  let mix: AudioBuffer | null = null;
+  if (o.audio) { await loadAudio(src, pool); mix = await mixOffline(p, pool, total); }
+
+  const sr = 48000;
+  const aacOk = mix && fmt === 'mp4' && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 2, bitrate: 192000 })).supported;
+  const opusOk = mix && fmt === 'webm' && (await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: sr, numberOfChannels: 2, bitrate: 160000 })).supported;
+  const withAudio = !!(mix && (aacOk || opusOk));
+
+  const mp4 = fmt === 'mp4' ? new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: w, height: h, frameRate: o.fps }, ...(withAudio ? { audio: { codec: 'aac' as const, numberOfChannels: 2, sampleRate: sr } } : {}), fastStart: 'in-memory' }) : null;
+  const webm = fmt === 'webm' ? new WebmMuxer({ target: new WebmTarget(), video: { codec: picked.mux === 'vp8' ? 'V_VP8' : 'V_VP9', width: w, height: h, frameRate: o.fps }, ...(withAudio ? { audio: { codec: 'A_OPUS' as const, numberOfChannels: 2, sampleRate: sr } } : {}) }) : null;
+
+  let failure: Error | null = null;
+  const venc = new VideoEncoder({
+    output: (chunk, meta) => { if (mp4) mp4.addVideoChunk(chunk, meta); else webm!.addVideoChunk(chunk, meta); },
+    error: (e) => { failure = new Error(`Video encoder failed: ${e.message}`); },
+  });
+  venc.configure(picked.cfg);
+
+  const cv = new OffscreenCanvas(w, h), ctx = cv.getContext('2d')!;
+  const t0 = performance.now();
+  for (let i = 0; i < frames; i++) {
+    if (o.signal?.aborted) { venc.close(); throw new DOMException('Export cancelled', 'AbortError'); }
+    if (failure) throw failure;
+    const t = Math.min(i / o.fps, total - 1e-4);
+    await prepareFrame(p, pool, t);
+    renderFrame(ctx, p, pool, t);
+    const frame = new VideoFrame(cv, { timestamp: Math.round((i * 1e6) / o.fps), duration: Math.round(1e6 / o.fps) });
+    venc.encode(frame, { keyFrame: i % (o.fps * 2) === 0 }); frame.close();
+    while (venc.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 4));
+    if (i % 4 === 0) {
+      const el = (performance.now() - t0) / 1000, eta = i ? (el / i) * (frames - i) : 0;
+      o.onProgress?.(i / frames * (withAudio ? 0.95 : 1), `Frame ${i} of ${frames}, about ${Math.ceil(eta)}s left`);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  await venc.flush(); venc.close();
+  if (failure) throw failure;
+
+  if (withAudio && mix) {
+    o.onProgress?.(0.95, 'Encoding audio');
+    const aenc = new AudioEncoder({
+      output: (chunk, meta) => { if (mp4) mp4.addAudioChunk(chunk, meta); else webm!.addAudioChunk(chunk, meta); },
+      error: (e) => { failure = new Error(`Audio encoder failed: ${e.message}`); },
+    });
+    aenc.configure(fmt === 'mp4' ? { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 2, bitrate: 192000 } : { codec: 'opus', sampleRate: sr, numberOfChannels: 2, bitrate: 160000 });
+    const L = mix.getChannelData(0), R = mix.numberOfChannels > 1 ? mix.getChannelData(1) : L, step = 4800;
+    for (let off = 0; off < L.length; off += step) {
+      const n = Math.min(step, L.length - off), data = new Float32Array(n * 2);
+      data.set(L.subarray(off, off + n), 0); data.set(R.subarray(off, off + n), n);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((off / sr) * 1e6), data });
+      aenc.encode(ad); ad.close();
+    }
+    await aenc.flush(); aenc.close();
+    if (failure) throw failure;
+  }
+  mp4?.finalize(); webm?.finalize();
+  const buf = (mp4 ? mp4.target : webm!.target).buffer;
+  const mime = fmt === 'mp4' ? 'video/mp4' : 'video/webm';
+  o.onProgress?.(1, 'Done');
+  return { blob: new Blob([buf], { type: mime }), ext: fmt, mime };
+}
