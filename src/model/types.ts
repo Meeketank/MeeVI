@@ -14,7 +14,7 @@ export interface Filter {
 }
 export interface Mask { id: string; type: 'blur' | 'mosaic'; x: number; y: number; w: number; h: number; amount: number }
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'lighter';
-export type Shape = 'rect' | 'rounded' | 'circle' | 'heart' | 'star' | 'triangle' | 'hexagon' | 'diamond';
+export type Shape = import('./presets').ShapeName;
 export interface Anim { type: string; dur: number }
 export interface Fx { id: string; type: string; amount: number }
 export interface Transition { type: string; dur: number }

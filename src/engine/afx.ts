@@ -1,10 +1,12 @@
 /** Per-clip audio effects: 8D and 16D spatial orbit, bass and treble, room reverb. Also used by the standalone file converter. */
 export type Spatial = 'off' | '8d' | '16d' | 'pan';
-export interface AudioFx { spatial: Spatial; period: number; bass: number; mid: number; treble: number; reverb: number; comp: number }
-export const NO_AFX: AudioFx = { spatial: 'off', period: 0, bass: 0, mid: 0, treble: 0, reverb: 0, comp: 0 };
+export interface AudioFx { spatial: Spatial; period: number; bass: number; mid: number; treble: number; reverb: number; comp: number; echo: number; chorus: number; limit: number; deess: number; lowcut: number; voice: Voice }
+export type Voice = 'none' | 'robot' | 'telephone' | 'radio' | 'megaphone' | 'underwater' | 'walkie talkie' | 'small speaker'
+export const VOICES: Voice[] = ['none', 'robot', 'telephone', 'radio', 'megaphone', 'underwater', 'walkie talkie', 'small speaker']
+export const NO_AFX: AudioFx = { spatial: 'off', period: 0, bass: 0, mid: 0, treble: 0, reverb: 0, comp: 0, echo: 0, chorus: 0, limit: 0, deess: 0, lowcut: 0, voice: 'none' };
 export const SPATIAL_LIST: [Spatial, string][] = [['off', 'Off'], ['8d', '8D (sound circles your head)'], ['16d', '16D (faster, with height and distance)'], ['pan', 'Left and right sweep']];
 const DEFAULT_PERIOD: Record<Spatial, number> = { off: 0, '8d': 8, '16d': 4, pan: 6 };
-export const isAfx = (f?: Partial<AudioFx>) => !!f && (f.spatial !== undefined && f.spatial !== 'off' || !!f.bass || !!f.mid || !!f.treble || !!f.reverb || !!f.comp);
+export const isAfx = (f?: Partial<AudioFx>) => !!f && (f.spatial !== undefined && f.spatial !== 'off' || !!f.bass || !!f.mid || !!f.treble || !!f.reverb || !!f.comp || !!f.echo || !!f.chorus || !!f.limit || !!f.deess || !!f.lowcut || (!!f.voice && f.voice !== 'none'));
 
 /** Where the sound sits at time t (seconds) as x (right), y (up), z (front). Head is at the origin. */
 export function orbit(mode: Spatial, period: number, t: number): { x: number; y: number; z: number } {
@@ -35,6 +37,23 @@ export function applyAfx(ctx: BaseAudioContext, input: AudioNode, fx: Partial<Au
     const conv = ctx.createConvolver(); conv.buffer = impulse(ctx, 2.2); const wet = ctx.createGain(), dry = ctx.createGain(), sum = ctx.createGain();
     wet.gain.value = fx!.reverb; dry.gain.value = 1 - fx!.reverb * 0.4; tail.connect(dry); tail.connect(conv); conv.connect(wet); dry.connect(sum); wet.connect(sum); tail = sum;
   }
+  if (fx!.lowcut) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 40 + fx!.lowcut * 200; tail.connect(f); tail = f; }
+  if (fx!.deess) { const f = ctx.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = 6800; f.Q.value = 2; f.gain.value = -fx!.deess * 9; tail.connect(f); tail = f; }
+  if (fx!.echo) { const d = ctx.createDelay(1.5); d.delayTime.value = 0.32; const fb = ctx.createGain(); fb.gain.value = 0.38 * fx!.echo + 0.1; const wet = ctx.createGain(); wet.gain.value = fx!.echo * 0.8; const sum = ctx.createGain(); tail.connect(sum); tail.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(sum); tail = sum; }
+  if (fx!.chorus) { const d = ctx.createDelay(0.05); d.delayTime.value = 0.022; const lfo = ctx.createOscillator(), dep = ctx.createGain(); lfo.frequency.value = 0.9; dep.gain.value = 0.004 * fx!.chorus * 2; lfo.connect(dep); dep.connect(d.delayTime); lfo.start(at); const wet = ctx.createGain(); wet.gain.value = 0.6 * fx!.chorus + 0.2; const sum = ctx.createGain(); tail.connect(sum); tail.connect(d); d.connect(wet); wet.connect(sum); tail = sum; }
+  const vo = fx!.voice ?? 'none';
+  if (vo !== 'none') {
+    const bp = (lo: number, hi: number) => { const a = ctx.createBiquadFilter(); a.type = 'highpass'; a.frequency.value = lo; const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = hi; tail.connect(a); a.connect(b); tail = b; };
+    const shaper = (k: number) => { const w = ctx.createWaveShaper(), n = 1024, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; cv[i] = ((1 + k) * x) / (1 + k * Math.abs(x)); } w.curve = cv; tail.connect(w); tail = w; };
+    if (vo === 'robot') { const g = ctx.createGain(); g.gain.value = 0; const osc = ctx.createOscillator(); osc.frequency.value = 55; osc.type = 'square'; const amp = ctx.createGain(); amp.gain.value = 0.9; osc.connect(amp); amp.connect(g.gain); osc.start(at); tail.connect(g); const dry = ctx.createGain(); dry.gain.value = 0.25; const sum = ctx.createGain(); tail.connect(dry); dry.connect(sum); g.connect(sum); tail = sum; }
+    else if (vo === 'telephone') { bp(500, 3200); shaper(2); }
+    else if (vo === 'radio') { bp(300, 4500); shaper(6); }
+    else if (vo === 'megaphone') { bp(600, 4000); shaper(12); }
+    else if (vo === 'walkie talkie') { bp(450, 2800); shaper(18); }
+    else if (vo === 'small speaker') { bp(400, 6000); }
+    else if (vo === 'underwater') { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 450; f.Q.value = 4; tail.connect(f); tail = f; }
+  }
+  if (fx!.limit) { const k = ctx.createDynamicsCompressor(); k.threshold.value = -3 - (1 - fx!.limit) * 6; k.ratio.value = 20; k.knee.value = 0; k.attack.value = 0.001; k.release.value = 0.08; tail.connect(k); tail = k; }
   const mode = fx!.spatial ?? 'off';
   if (mode !== 'off') {
     const pn = ctx.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 2; pn.rolloffFactor = 0.6;

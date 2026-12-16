@@ -53,7 +53,34 @@ function shapePath(shape: string, x: number, y: number, w: number, h: number, r:
     case 'hexagon': for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i; const px = cx + (w / 2) * Math.cos(a), py = cy + (h / 2) * Math.sin(a); i ? p.lineTo(px, py) : p.moveTo(px, py); } p.closePath(); break;
     case 'star': for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (Math.PI / 5) * i, k = i % 2 ? 0.45 : 1; const px = cx + (w / 2) * k * Math.cos(a), py = cy + (h / 2) * k * Math.sin(a); i ? p.lineTo(px, py) : p.moveTo(px, py); } p.closePath(); break;
     case 'heart': { const t = h * 0.3; p.moveTo(cx, y + h); p.bezierCurveTo(x - w * 0.15, y + h * 0.6, x + w * 0.05, y - t * 0.2, cx, y + t); p.bezierCurveTo(x + w * 0.95, y - t * 0.2, x + w * 1.15, y + h * 0.6, cx, y + h); p.closePath(); break; }
-    default: p.rect(x, y, w, h);
+    default: {
+      const poly = (pts: number[][]) => pts.forEach(([a, b], i) => (i ? p.lineTo(x + a * w, y + b * h) : p.moveTo(x + a * w, y + b * h)));
+      const reg = (n: number, rot = -Math.PI / 2) => Array.from({ length: n }, (_, i) => [0.5 + 0.5 * Math.cos(rot + (2 * Math.PI * i) / n), 0.5 + 0.5 * Math.sin(rot + (2 * Math.PI * i) / n)]);
+      const star = (n: number, k: number) => Array.from({ length: n * 2 }, (_, i) => { const a = -Math.PI / 2 + (Math.PI * i) / n, r = i % 2 ? k : 1; return [0.5 + 0.5 * r * Math.cos(a), 0.5 + 0.5 * r * Math.sin(a)]; });
+      switch (shape) {
+        case 'oval': p.ellipse(cx, cy, w / 2, h * 0.35, 0, 0, Math.PI * 2); return p;
+        case 'right triangle': poly([[0, 0], [1, 1], [0, 1]]); break;
+        case 'pentagon': poly(reg(5)); break;
+        case 'octagon': poly(reg(8, Math.PI / 8)); break;
+        case 'star 6': poly(star(6, 0.55)); break;
+        case 'burst': poly(star(12, 0.78)); break;
+        case 'crescent': p.arc(cx, cy, Math.min(w, h) / 2, 0.5, Math.PI * 2 - 0.5); p.arc(cx + w * 0.18, cy, Math.min(w, h) * 0.4, Math.PI * 2 - 0.9, 0.9, true); break;
+        case 'cross': poly([[0.35, 0], [0.65, 0], [0.65, 0.35], [1, 0.35], [1, 0.65], [0.65, 0.65], [0.65, 1], [0.35, 1], [0.35, 0.65], [0, 0.65], [0, 0.35], [0.35, 0.35]]); break;
+        case 'plus': poly([[0.4, 0], [0.6, 0], [0.6, 0.4], [1, 0.4], [1, 0.6], [0.6, 0.6], [0.6, 1], [0.4, 1], [0.4, 0.6], [0, 0.6], [0, 0.4], [0.4, 0.4]]); break;
+        case 'arrow right': poly([[0, 0.3], [0.6, 0.3], [0.6, 0], [1, 0.5], [0.6, 1], [0.6, 0.7], [0, 0.7]]); break;
+        case 'arrow up': poly([[0.3, 1], [0.3, 0.4], [0, 0.4], [0.5, 0], [1, 0.4], [0.7, 0.4], [0.7, 1]]); break;
+        case 'chevron': poly([[0, 0], [0.6, 0], [1, 0.5], [0.6, 1], [0, 1], [0.4, 0.5]]); break;
+        case 'parallelogram': poly([[0.2, 0], [1, 0], [0.8, 1], [0, 1]]); break;
+        case 'trapezoid': poly([[0.2, 0], [0.8, 0], [1, 1], [0, 1]]); break;
+        case 'speech bubble': p.roundRect(x, y, w, h * 0.78, Math.min(w, h) * 0.15); poly([[0.2, 0.76], [0.3, 1], [0.45, 0.76]]); break;
+        case 'badge': poly(star(16, 0.88)); break;
+        case 'ribbon': poly([[0, 0.15], [1, 0.15], [0.9, 0.5], [1, 0.85], [0, 0.85], [0.1, 0.5]]); break;
+        case 'ticket': poly([[0, 0.05], [1, 0.05], [1, 0.4], [0.94, 0.5], [1, 0.6], [1, 0.95], [0, 0.95], [0, 0.6], [0.06, 0.5], [0, 0.4]]); break;
+        case 'frame': p.rect(x, y, w, h); p.rect(x + w * 0.08, y + h * 0.08, w * 0.84, h * 0.84); return p;
+        default: p.rect(x, y, w, h); return p;
+      }
+      p.closePath();
+    }
   }
   return p;
 }
@@ -74,7 +101,7 @@ function drawSource(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project,
   ctx.scale(sc * (c.flipX ? -1 : 1), sc * (c.flipY ? -1 : 1));
   const dw = cw * k, dh = ch * k, path = c.shape === 'rect' ? null : shapePath(c.shape, -dw / 2, -dh / 2, dw, dh, c.radius);
   if (c.shadow) { ctx.save(); ctx.shadowColor = c.shadow.color; ctx.shadowBlur = c.shadow.blur * p.h * 0.05; ctx.shadowOffsetX = c.shadow.x * p.w * 0.05; ctx.shadowOffsetY = c.shadow.y * p.h * 0.05; ctx.fillStyle = '#000'; ctx.fill(path ?? shapePath('rect', -dw / 2, -dh / 2, dw, dh, 0)); ctx.restore(); }
-  if (path) ctx.clip(path);
+  if (path) ctx.clip(path, c.shape === 'frame' ? 'evenodd' : 'nonzero');
   ctx.filter = filterCss(c);
   ctx.drawImage(src, cx, cy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
@@ -99,7 +126,7 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
   const fs = s.size * p.h;
   ctx.save();
   const sc = propAt(c, 'scale', local);
-  let ox = 0, oy = 0, ps = 1, alpha = 1, shown = s.upper ? s.text.toUpperCase() : s.text;
+  let ox = 0, oy = 0, ps = 1, alpha = 1, wipe = 1, spacingBoost = 0, rotAdd = 0, flipY = 1, shown = s.upper ? s.text.toUpperCase() : s.text;
   if (a === 'fade') alpha = inP * outP;
   else if (a === 'pop') ps = easeOutBack(inP);
   else if (a === 'zoom') { ps = 0.4 + 0.6 * inP; alpha = inP; }
@@ -109,12 +136,22 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
   else if (a === 'bounce') oy = -Math.abs(Math.sin(Math.min(local, 1) * Math.PI * 3)) * fs * 0.6 * (1 - Math.min(local, 1));
   else if (a === 'typewriter') shown = shown.slice(0, Math.ceil(shown.length * Math.min(1, local / Math.max(0.3, Math.min(c.dur * 0.7, s.text.length * 0.06)))));
   else if (a === 'blur in') { ctx.filter = `blur(${(1 - inP) * 12}px)`; alpha = inP; }
+  else if (a === 'letter by letter') shown = shown.slice(0, Math.ceil(shown.length * Math.min(1, local / Math.max(0.4, Math.min(c.dur * 0.7, shown.length * 0.07)))));
+  else if (a === 'word by word') { const ws = shown.split(/(\s+)/), nW = ws.filter((q) => q.trim()).length, k = Math.ceil(nW * Math.min(1, local / Math.max(0.4, Math.min(c.dur * 0.7, nW * 0.35)))); let n = 0; shown = ws.filter((q) => (q.trim() ? ++n <= k : n <= k)).join('').trimEnd(); }
+  else if (a === 'line by line') { const ls = shown.split('\n'), k = Math.ceil(ls.length * Math.min(1, local / Math.max(0.4, Math.min(c.dur * 0.7, ls.length * 0.6)))); shown = ls.slice(0, k).join('\n'); }
+  else if (a === 'wipe reveal') wipe = Math.min(1, local / 0.7);
+  else if (a === 'expand') { alpha = inP; spacingBoost = (1 - inP) * 0.5; }
+  else if (a === 'rotate in') { rotAdd = -(1 - inP) * 90; alpha = inP; }
+  else if (a === 'elastic') { ps = Math.max(0.01, 1 - Math.pow(2, -9 * Math.min(1, local / 0.9)) * Math.cos(Math.min(1, local / 0.9) * Math.PI * 4.5)); alpha = Math.min(1, local * 8); }
+  else if (a === 'glitch') { ox = local < 0.6 ? Math.sin(local * 90) * fs * 0.25 * (1 - local / 0.6) : 0; alpha = local < 0.12 ? 0.4 : 1; }
+  else if (a === 'flip') flipY = Math.max(0.001, inP);
   ctx.globalAlpha = alpha;
   ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2 + ox, p.h / 2 + propAt(c, 'y', local) * p.h / 2 + oy);
-  ctx.rotate((propAt(c, 'rotation', local) * Math.PI) / 180);
-  ctx.scale(sc * ps, sc * ps);
+  ctx.rotate(((propAt(c, 'rotation', local) + rotAdd) * Math.PI) / 180);
+  ctx.scale(sc * ps, sc * ps * flipY);
   ctx.font = `${s.italic ? 'italic ' : ''}${s.bold ? '700 ' : '400 '}${fs}px ${s.font}`;
-  if (s.spacing) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${s.spacing * fs}px`;
+  if (s.spacing || spacingBoost) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${((s.spacing ?? 0) + spacingBoost) * fs}px`;
+  if (wipe < 1) { ctx.beginPath(); ctx.rect(-p.w * 0.5, -p.h, p.w * (wipe), p.h * 2); ctx.clip(); }
   ctx.textAlign = s.align; ctx.textBaseline = 'middle';
   const maxW = p.w * 0.9, words = shown.split(/\n/).flatMap((ln) => wrap(ctx, ln, maxW));
   const lh = fs * (s.lineHeight ?? 1.25), top = (-(words.length - 1) * lh) / 2;
@@ -283,6 +320,27 @@ function transitionBlend(ctx: OffscreenCanvasRenderingContext2D, p: Project, typ
   } else if (ty === 'glitch') {
     if (from && pr < 0.5) draw(from); else draw(to);
     for (let i = 0; i < 6; i++) { const y = ((Math.sin(pr * 40 + i * 7) + 1) / 2) * H, h = H * 0.05, off = (Math.sin(pr * 90 + i) * W) * 0.05 * (1 - Math.abs(pr - 0.5) * 2); ctx.drawImage(pr < 0.5 && from ? from : to, 0, y, W, h, off, y, W, h); }
+  } else if (ty === 'cross zoom') { if (from) { ctx.filter = `blur(${e * 14}px)`; draw(from, 0, 0, 1 + e * 0.8, 1 - e); } ctx.filter = `blur(${(1 - e) * 14}px)`; draw(to, 0, 0, 1.8 - 0.8 * e, e); ctx.filter = 'none';
+  } else if (ty === 'whip pan') { if (from) { ctx.filter = `blur(${Math.sin(pr * Math.PI) * 30}px)`; draw(from, -W * e * 1.2, 0, 1, 1 - e); } ctx.filter = `blur(${Math.sin(pr * Math.PI) * 30}px)`; draw(to, W * (1 - e) * 1.2, 0, 1, e); ctx.filter = 'none';
+  } else if (ty === 'flip') { const src = pr < 0.5 && from ? from : to, k = Math.abs(Math.cos(pr * Math.PI)); ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(Math.max(0.001, k), 1); ctx.drawImage(src, -W / 2, -H / 2); ctx.restore();
+  } else if (ty === 'cube') { if (from) { ctx.save(); ctx.translate(W / 2 - W * e, H / 2); ctx.scale(Math.max(0.01, 1 - e * 0.5), 1 - e * 0.15); ctx.drawImage(from, -W / 2, -H / 2); ctx.restore(); } ctx.save(); ctx.translate(W / 2 + W * (1 - e), H / 2); ctx.scale(Math.max(0.01, 0.5 + e * 0.5), 0.85 + e * 0.15); ctx.drawImage(to, -W / 2, -H / 2); ctx.restore();
+  } else if (ty === 'page turn') { if (from) draw(from); ctx.save(); ctx.beginPath(); ctx.rect(W * (1 - e), 0, W * e + 1, H); ctx.clip(); draw(to); ctx.restore(); const gr = ctx.createLinearGradient(W * (1 - e) - 40, 0, W * (1 - e) + 20, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.35)'); ctx.fillStyle = gr; ctx.fillRect(W * (1 - e) - 40, 0, 60, H);
+  } else if (ty === 'film burn' || ty === 'light leak') { const src = pr < 0.5 && from ? from : to; draw(src); const a = Math.sin(pr * Math.PI), gr = ctx.createRadialGradient(W * (0.2 + 0.6 * pr), H * 0.3, 0, W * (0.2 + 0.6 * pr), H * 0.3, W); gr.addColorStop(0, `rgba(255,200,80,${a})`); gr.addColorStop(0.5, `rgba(255,70,40,${a * 0.7})`); gr.addColorStop(1, 'rgba(255,70,40,0)'); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  } else if (ty === 'ripple') { const src = pr < 0.5 && from ? from : to; for (let y = 0; y < H; y += 4) ctx.drawImage(src, 0, y, W, 4, Math.sin(y * 0.06 + pr * 20) * W * 0.04 * Math.sin(pr * Math.PI), y, W, 4);
+  } else if (ty === 'shake') { const src = pr < 0.5 && from ? from : to; draw(src, Math.sin(pr * 80) * W * 0.04 * Math.sin(pr * Math.PI), Math.cos(pr * 70) * H * 0.02 * Math.sin(pr * Math.PI));
+  } else if (ty === 'luma fade') { if (from) draw(from); ctx.filter = `contrast(${1 + (1 - pr) * 2}) brightness(${0.6 + pr * 0.4})`; draw(to, 0, 0, 1, e); ctx.filter = 'none';
+  } else if (ty === 'mosaic' || ty === 'radial blur') { const src = pr < 0.5 && from ? from : to, lvl = Math.max(2, Math.round((1 - Math.abs(pr - 0.5) * 2) * 40)); if (ty === 'mosaic') { const sm = new OffscreenCanvas(Math.max(1, Math.floor(W / lvl)), Math.max(1, Math.floor(H / lvl))); sm.getContext('2d')!.drawImage(src, 0, 0, sm.width, sm.height); ctx.imageSmoothingEnabled = true; ctx.drawImage(sm, 0, 0, W, H); } else { draw(src); ctx.globalAlpha = alpha * 0.2; for (let i = 1; i <= 6; i++) draw(src, 0, 0, 1 + i * 0.03 * Math.sin(pr * Math.PI)); }
+  } else if (['barn doors', 'iris', 'diagonal wipe', 'clock wipe', 'checkerboard', 'blinds', 'heart'].includes(ty)) {
+    if (from) draw(from);
+    ctx.save(); ctx.beginPath();
+    if (ty === 'barn doors') { ctx.rect(W / 2 - (W / 2) * e, 0, W * e, H); }
+    else if (ty === 'iris') { const r = (Math.hypot(W, H) / 2) * e; ctx.moveTo(W / 2, H / 2 - r); ctx.lineTo(W / 2 + r, H / 2); ctx.lineTo(W / 2, H / 2 + r); ctx.lineTo(W / 2 - r, H / 2); ctx.closePath(); }
+    else if (ty === 'diagonal wipe') { const k = (W + H) * e; ctx.moveTo(0, 0); ctx.lineTo(Math.min(W, k), 0); ctx.lineTo(Math.min(W, k), Math.max(0, k - W)); ctx.lineTo(0, Math.min(H, k)); ctx.lineTo(0, 0); ctx.moveTo(0, 0); ctx.lineTo(k, 0); ctx.lineTo(0, k); }
+    else if (ty === 'clock wipe') { ctx.moveTo(W / 2, H / 2); ctx.arc(W / 2, H / 2, Math.hypot(W, H), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * e); ctx.closePath(); }
+    else if (ty === 'checkerboard') { const n = 8, cw = W / n, ch = H / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const d = ((i + j) % 2 ? 0.5 : 0) + (i / n) * 0.25, k = Math.min(1, Math.max(0, (e - d * 0.5) / 0.5)); ctx.rect(i * cw + (cw * (1 - k)) / 2, j * ch + (ch * (1 - k)) / 2, cw * k, ch * k); } }
+    else if (ty === 'blinds') { const n = 10, bh = H / n; for (let i = 0; i < n; i++) ctx.rect(0, i * bh, W, bh * e); }
+    else { const r = (Math.hypot(W, H) / 2) * e * 0.6; ctx.moveTo(W / 2, H / 2 + r); ctx.bezierCurveTo(W / 2 - r * 1.6, H / 2 - r * 0.2, W / 2 - r * 0.6, H / 2 - r * 1.4, W / 2, H / 2 - r * 0.5); ctx.bezierCurveTo(W / 2 + r * 0.6, H / 2 - r * 1.4, W / 2 + r * 1.6, H / 2 - r * 0.2, W / 2, H / 2 + r); }
+    ctx.clip('nonzero'); draw(to); ctx.restore();
   } else { if (from) draw(from, 0, 0, 1, 1 - pr); draw(to, 0, 0, 1, pr); } // fade
   ctx.restore();
 }
@@ -327,6 +385,28 @@ function applyFx(p: Project, c: Clip, layer: OffscreenCanvas, local: number): Of
       g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.3 * a; g.fillStyle = '#000'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 2);
     } else if (f.type === 'Duotone') {
       g.filter = 'grayscale(1) contrast(1.1)'; g.drawImage(cur, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(255,70,170,${0.55 * a})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgba(80,110,255,${0.6 * a})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-in'; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Blur') { g.filter = `blur(${a * W * 0.012}px)`; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Sharpen') { g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.6 * a; g.filter = 'contrast(1.6) saturate(0)'; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Vignette') { g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'source-atop'; const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.55); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${0.9 * a})`); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    } else if (f.type === 'Invert') { g.filter = `invert(${a})`; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Posterize') { g.drawImage(cur, 0, 0); const im = g.getImageData(0, 0, W, H), d = im.data, lv = Math.max(2, Math.round(10 - a * 7)), st = 255 / (lv - 1); for (let i = 0; i < d.length; i += 4) { d[i] = Math.round(d[i] / st) * st; d[i + 1] = Math.round(d[i + 1] / st) * st; d[i + 2] = Math.round(d[i + 2] / st) * st; } g.putImageData(im, 0, 0);
+    } else if (f.type === 'Halftone') { const cell = Math.max(6, Math.round(W / (60 - a * 30))), sm = scratch(Math.ceil(W / cell), Math.ceil(H / cell), 'fxht'), sg = sm.getContext('2d')!; sg.clearRect(0, 0, sm.width, sm.height); sg.drawImage(cur, 0, 0, sm.width, sm.height); const d = sg.getImageData(0, 0, sm.width, sm.height).data; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; for (let y = 0; y < sm.height; y++) for (let x = 0; x < sm.width; x++) { const i = (y * sm.width + x) * 4, l = (d[i] + d[i + 1] + d[i + 2]) / 765, r = (1 - l) * cell * 0.7; g.fillStyle = `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`; g.beginPath(); g.arc((x + 0.5) * cell, (y + 0.5) * cell, Math.max(0.5, cell * 0.2 + r * 0.5), 0, Math.PI * 2); g.fill(); } g.globalCompositeOperation = 'destination-in'; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Chromatic edge') { const o = W * 0.006 * a; g.globalCompositeOperation = 'lighter'; g.filter = 'url(#none)'; g.filter = 'none'; g.globalAlpha = 0.5; g.drawImage(cur, -o, 0); g.drawImage(cur, o, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.6; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Light leak') { g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'screen'; const x = W * (0.5 + 0.5 * Math.sin(local * 0.7)), gr = g.createRadialGradient(x, H * 0.2, 0, x, H * 0.2, W * 0.7); gr.addColorStop(0, `rgba(255,150,60,${0.8 * a})`); gr.addColorStop(0.5, `rgba(255,60,120,${0.35 * a})`); gr.addColorStop(1, 'rgba(255,60,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    } else if (f.type === 'Bloom') { g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'screen'; g.filter = `blur(${W * 0.03}px) brightness(1.5) contrast(1.2)`; g.globalAlpha = 0.8 * a; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Lens flare') { g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'screen'; const x = W * (0.3 + 0.4 * Math.sin(local * 0.5)), y = H * 0.25; for (const [k, r, al] of [[0, 0.25, 0.9], [0.4, 0.08, 0.5], [0.8, 0.12, 0.35], [-0.3, 0.05, 0.4]] as number[][]) { const px = x + (W / 2 - x) * k, py = y + (H / 2 - y) * k, gr = g.createRadialGradient(px, py, 0, px, py, W * r); gr.addColorStop(0, `rgba(255,240,200,${al * a})`); gr.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+    } else if (f.type === 'Zoom blur') { g.drawImage(cur, 0, 0); g.globalAlpha = 0.18; for (let i = 1; i <= 6; i++) { const k = 1 + i * 0.012 * a * 3; g.drawImage(cur, (W - W * k) / 2, (H - H * k) / 2, W * k, H * k); } 
+    } else if (f.type === 'Wave' || f.type === 'Ripple') { const sl = 4, amp = W * 0.012 * a; for (let y = 0; y < H; y += sl) g.drawImage(cur, 0, y, W, sl, Math.sin(y * (f.type === 'Wave' ? 0.02 : 0.05) + local * 4) * amp, y, W, sl);
+    } else if (f.type === 'Kaleidoscope') { for (let i = 0; i < 4; i++) { g.save(); g.translate(W / 2, H / 2); g.rotate((i * Math.PI) / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(W, -H); g.lineTo(W, H); g.closePath(); g.clip(); g.scale(i % 2 ? -1 : 1, 1); g.translate(-W / 2, -H / 2); g.drawImage(cur, 0, 0); g.restore(); } if (a < 0.99) { g.globalAlpha = 1 - a; g.drawImage(cur, 0, 0); }
+    } else if (f.type === 'Mirror vertical') { g.drawImage(cur, 0, 0); g.save(); g.translate(0, H); g.scale(1, -1); g.drawImage(cur, 0, 0, W, H / 2, 0, 0, W, H / 2); g.restore();
+    } else if (f.type === 'Tilt shift') { g.drawImage(cur, 0, 0); const bl = scratch(W, H, 'fxts'), bg = bl.getContext('2d')!; bg.clearRect(0, 0, W, H); bg.filter = `blur(${W * 0.01 * (0.5 + a)}px)`; bg.drawImage(cur, 0, 0); bg.filter = 'none'; bg.globalCompositeOperation = 'destination-in'; const gr = bg.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.3, 'rgba(0,0,0,0)'); gr.addColorStop(0.7, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); bg.fillStyle = gr; bg.fillRect(0, 0, W, H); bg.globalCompositeOperation = 'source-over'; g.drawImage(bl, 0, 0);
+    } else if (f.type === 'Old film') { g.filter = `sepia(${0.7 * a}) contrast(1.1)`; g.drawImage(cur, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.25 * a; g.fillStyle = '#fff'; if (Math.sin(local * 31) > 0.5) g.fillRect(((local * 913) % 1) * W, 0, 2, H); g.globalAlpha = 0.12 * a * (0.5 + Math.random()); g.fillRect(0, 0, W, H); g.globalAlpha = 1; const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    } else if (f.type === 'Edge glow') { g.filter = 'grayscale(1) contrast(4) invert(1)'; g.drawImage(cur, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#18f0ff'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'screen'; g.globalAlpha = 1 - 0.5 * a; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Emboss') { g.filter = 'grayscale(1)'; g.drawImage(cur, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'difference'; g.globalAlpha = a; g.drawImage(cur, W * 0.003, H * 0.003); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.25; g.filter = 'brightness(3)'; g.drawImage(out, 0, 0);
+    } else if (f.type === 'Sketch') { g.filter = 'grayscale(1) contrast(2.2) brightness(1.1)'; g.drawImage(cur, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'color-dodge'; g.filter = `invert(1) blur(${W * 0.004}px)`; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Cartoon') { g.filter = `saturate(${1 + a}) contrast(1.3)`; g.drawImage(cur, 0, 0); g.filter = 'none'; const im = g.getImageData(0, 0, W, H), d = im.data, st = 255 / 5; for (let i = 0; i < d.length; i += 4) { d[i] = Math.round(d[i] / st) * st; d[i + 1] = Math.round(d[i + 1] / st) * st; d[i + 2] = Math.round(d[i + 2] / st) * st; } g.putImageData(im, 0, 0);
+    } else if (f.type === 'Snow' || f.type === 'Rain' || f.type === 'Dust') { g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'source-over'; const n = Math.round(60 + 200 * a); for (let i = 0; i < n; i++) { const sd = i * 91.7, x = ((Math.sin(sd) * 0.5 + 0.5) * W + (f.type === 'Rain' ? local * 40 : Math.sin(local + sd) * 20)) % W, sp = f.type === 'Rain' ? 1.6 : f.type === 'Snow' ? 0.18 : 0.04, y = (((Math.cos(sd * 1.3) * 0.5 + 0.5) + local * sp) % 1) * H; if (f.type === 'Rain') { g.strokeStyle = 'rgba(200,220,255,0.55)'; g.lineWidth = Math.max(1, W * 0.0015); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 6, y + H * 0.03); g.stroke(); } else { g.fillStyle = f.type === 'Snow' ? 'rgba(255,255,255,0.85)' : 'rgba(255,240,200,0.4)'; g.beginPath(); g.arc(x, y, W * (f.type === 'Snow' ? 0.004 : 0.0022) * (0.5 + (i % 3) * 0.4), 0, Math.PI * 2); g.fill(); } }
+    } else if (f.type === 'Stutter') { const fr = Math.floor(local * 8) / 8, off = Math.sin(fr * 40) * W * 0.03 * a; g.drawImage(cur, off, 0);
     } else continue;
     cur = out;
   }
@@ -340,8 +420,10 @@ function place(ctx: OffscreenCanvasRenderingContext2D, p: Project, c: Clip, laye
   ctx.save();
   ctx.globalAlpha = alpha * m.a;
   ctx.globalCompositeOperation = c.blend === 'normal' ? 'source-over' : (c.blend as GlobalCompositeOperation);
-  if (m.blur > 0.1) ctx.filter = `blur(${m.blur}px)`;
-  ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); ctx.rotate((m.rot * Math.PI) / 180); ctx.scale(m.s * m.sx, m.s); ctx.translate(-cx, -cy);
+  const fl = [m.blur > 0.1 ? `blur(${m.blur}px)` : '', Math.abs(m.br - 1) > 0.01 ? `brightness(${Math.max(0, m.br)})` : '', Math.abs(m.hue) > 0.5 ? `hue-rotate(${m.hue}deg)` : ''].filter(Boolean).join(' ');
+  if (fl) ctx.filter = fl;
+  ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); ctx.rotate((m.rot * Math.PI) / 180); ctx.transform(1, 0, m.sk, 1, 0, 0); ctx.scale(m.s * m.sx, m.s * m.sy); ctx.translate(-cx, -cy);
+  if (m.wx < 1 || m.wy < 1 || m.circ < 1) { ctx.beginPath(); if (m.circ < 1) ctx.arc(cx, cy, Math.hypot(p.w, p.h) / 2 * m.circ, 0, Math.PI * 2); else ctx.rect(0, 0, p.w * m.wx, p.h * m.wy); ctx.clip(); }
   ctx.drawImage(layer, 0, 0);
   ctx.restore();
 }

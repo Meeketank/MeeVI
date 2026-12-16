@@ -24,11 +24,30 @@ export const LOOKS: Record<string, Partial<Filter>> = {
   Dramatic: { contrast: 1.45, saturation: 1.1, brightness: 0.92, vignette: 0.5 },
   Frost: { temperature: -0.8, brightness: 1.1, saturation: 0.8 },
   Gold: { temperature: 1, sepia: 0.2, saturation: 1.2 },
+  'Black and white': { gray: 1 },
+  'High contrast': { contrast: 1.5, saturation: 1.1 },
+  'Low contrast': { contrast: 0.75, brightness: 1.05 },
+  Faded: { fade: 0.6, saturation: 0.8, contrast: 0.9 },
+  Cold: { temperature: -1, saturation: 0.9, contrast: 1.08 },
+  Blockbuster: { contrast: 1.25, saturation: 1.1, temperature: -0.15, hue: -6, vignette: 0.3 },
+  Horror: { saturation: 0.5, contrast: 1.35, brightness: 0.8, temperature: -0.5, vignette: 0.65 },
+  Summer: { temperature: 0.5, saturation: 1.35, brightness: 1.08 },
+  Autumn: { temperature: 0.7, sepia: 0.15, saturation: 1.2, hue: -6 },
+  Winter: { temperature: -0.7, saturation: 0.85, brightness: 1.08, contrast: 1.05 },
+  Portrait: { brightness: 1.06, contrast: 1.04, saturation: 1.05, temperature: 0.15 },
+  Food: { saturation: 1.4, contrast: 1.1, temperature: 0.3, brightness: 1.04 },
+  Travel: { saturation: 1.3, contrast: 1.12, brightness: 1.03 },
+  Night: { brightness: 0.82, contrast: 1.2, temperature: -0.5, saturation: 0.85, vignette: 0.4 },
+  Drama: { contrast: 1.5, brightness: 0.88, saturation: 0.9, vignette: 0.55 },
+  Neon: { saturation: 1.9, contrast: 1.25, hue: 25, brightness: 0.95 },
+  Anime: { saturation: 1.6, contrast: 1.15, brightness: 1.08 },
+  Polaroid: { sepia: 0.2, contrast: 0.9, saturation: 1.15, brightness: 1.08, fade: 0.3, vignette: 0.25 },
+  Magazine: { contrast: 1.2, saturation: 0.7, brightness: 1.03 },
 };
 
-export const TRANSITIONS = ['None', 'Fade', 'Dip to black', 'Dip to white', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Wipe left', 'Wipe right', 'Wipe up', 'Wipe down', 'Zoom in', 'Zoom out', 'Spin', 'Blur', 'Pixelate', 'Circle open', 'Push left', 'Push right', 'Flash', 'Glitch'] as const;
+export const TRANSITIONS = ['None', 'Fade', 'Dip to black', 'Dip to white', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Wipe left', 'Wipe right', 'Wipe up', 'Wipe down', 'Push left', 'Push right', 'Zoom in', 'Zoom out', 'Spin', 'Blur', 'Pixelate', 'Circle open', 'Flash', 'Glitch', 'Cross zoom', 'Whip pan', 'Flip', 'Cube', 'Page turn', 'Barn doors', 'Iris', 'Diagonal wipe', 'Clock wipe', 'Checkerboard', 'Blinds', 'Heart', 'Film burn', 'Light leak', 'Ripple', 'Shake', 'Luma fade', 'Mosaic', 'Radial blur'] as const;
 
-export const TEXT_ANIMS = ['none', 'fade', 'pop', 'slide up', 'slide down', 'slide left', 'typewriter', 'bounce', 'zoom', 'blur in'] as const;
+export const TEXT_ANIMS = ['none', 'fade', 'pop', 'slide up', 'slide down', 'slide left', 'typewriter', 'bounce', 'zoom', 'blur in', 'letter by letter', 'word by word', 'line by line', 'wipe reveal', 'expand', 'rotate in', 'elastic', 'glitch', 'flip'] as const;
 
 export const FONTS = ['Inter, system-ui, sans-serif', 'Georgia, serif', '"Courier New", monospace', 'Impact, "Arial Black", sans-serif', '"Trebuchet MS", sans-serif', '"Brush Script MT", cursive', '"Comic Sans MS", "Comic Neue", cursive', 'Verdana, sans-serif', '"Times New Roman", serif', '"Palatino Linotype", serif'];
 
@@ -43,6 +62,44 @@ export const TEXT_PRESETS: TextPreset[] = [
   { name: 'Caption', patch: { size: 0.055, bold: true, color: '#ffffff', stroke: '#000000', strokeW: 0.01, bg: '', shadow: false } },
   { name: 'Typewriter', patch: { size: 0.05, bold: false, color: '#e8e8e8', font: '"Courier New", monospace', bg: 'rgba(0,0,0,0.6)', anim: 'typewriter' } },
 ];
+
+const P = (name: string, patch: Record<string, unknown>): TextPreset => ({ name, patch });
+const IMPACT = 'Impact, "Arial Black", sans-serif', SERIF = 'Georgia, serif', MONO = '"Courier New", monospace', SANS = 'Inter, system-ui, sans-serif';
+TEXT_PRESETS.push(
+  P('YouTube title', { size: 0.075, bold: true, color: '#ffffff', stroke: '#000000', strokeW: 0.012, font: IMPACT, bg: '', shadow: true, upper: true }),
+  P('YouTube subtitle', { size: 0.045, bold: true, color: '#ffe600', stroke: '#000000', strokeW: 0.006, bg: '', shadow: true }),
+  P('Thumbnail text', { size: 0.12, bold: true, color: '#ffe600', stroke: '#000000', strokeW: 0.02, font: IMPACT, bg: '', shadow: true, upper: true }),
+  P('Reels caption', { size: 0.055, bold: true, color: '#ffffff', stroke: '#000000', strokeW: 0.01, bg: '', shadow: true, anim: 'pop' }),
+  P('Story text', { size: 0.06, bold: true, color: '#111111', bg: '#ffffff', stroke: '', strokeW: 0, shadow: false, align: 'center' }),
+  P('TikTok caption', { size: 0.058, bold: true, color: '#ffffff', stroke: '#fe2c55', strokeW: 0.008, bg: '', shadow: true, anim: 'pop' }),
+  P('Movie title', { size: 0.1, bold: false, color: '#f3e9d2', stroke: '', strokeW: 0, font: SERIF, bg: '', shadow: true, spacing: 0.25, upper: true, anim: 'fade' }),
+  P('End credits', { size: 0.04, bold: false, color: '#e8e8e8', stroke: '', strokeW: 0, font: SANS, bg: '', shadow: false, spacing: 0.08, lineHeight: 1.7 }),
+  P('Documentary title', { size: 0.06, bold: false, color: '#ffffff', stroke: '', strokeW: 0, font: SERIF, italic: true, bg: '', shadow: true, anim: 'fade' }),
+  P('News headline', { size: 0.055, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: '#b91c1c', shadow: false, upper: true, align: 'left', anim: 'slide left' }),
+  P('News ticker', { size: 0.04, bold: true, color: '#111111', stroke: '', strokeW: 0, bg: '#facc15', shadow: false, align: 'left' }),
+  P('Breaking news', { size: 0.07, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: '#dc2626', shadow: false, upper: true, spacing: 0.08, anim: 'slide left' }),
+  P('Sports score', { size: 0.06, bold: true, color: '#ffffff', stroke: '', strokeW: 0, font: MONO, bg: '#0f172a', shadow: false }),
+  P('Gaming overlay', { size: 0.06, bold: true, color: '#22ff88', stroke: '#003d1f', strokeW: 0.006, font: MONO, bg: 'rgba(0,0,0,0.6)', shadow: true, upper: true, anim: 'glitch' }),
+  P('Podcast title', { size: 0.055, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: '#7c3aed', shadow: false }),
+  P('Interview name', { size: 0.045, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: 'rgba(15,23,42,0.85)', shadow: false, align: 'left', anim: 'slide left' }),
+  P('Lower third', { size: 0.042, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: 'rgba(37,99,235,0.9)', shadow: false, align: 'left', anim: 'slide left' }),
+  P('Corporate title', { size: 0.07, bold: true, color: '#0f172a', stroke: '', strokeW: 0, bg: '', shadow: false, font: SANS, anim: 'fade' }),
+  P('Education heading', { size: 0.065, bold: true, color: '#1d4ed8', stroke: '', strokeW: 0, bg: '#ffffff', shadow: false }),
+  P('Lyrics', { size: 0.06, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: '', shadow: true, anim: 'word by word' }),
+  P('Karaoke', { size: 0.065, bold: true, color: '#fde047', stroke: '#1e1b4b', strokeW: 0.01, bg: '', shadow: true, anim: 'letter by letter' }),
+  P('Quote', { size: 0.058, bold: false, italic: true, color: '#fdf6e3', stroke: '', strokeW: 0, font: SERIF, bg: '', shadow: true, lineHeight: 1.45, anim: 'fade' }),
+  P('Promo ad', { size: 0.09, bold: true, color: '#ffffff', stroke: '#e11d48', strokeW: 0.012, font: IMPACT, bg: '', shadow: true, upper: true, anim: 'pop' }),
+  P('Product description', { size: 0.04, bold: false, color: '#111827', stroke: '', strokeW: 0, bg: 'rgba(255,255,255,0.92)', shadow: false, align: 'left' }),
+  P('Call to action', { size: 0.055, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: '#16a34a', shadow: false, upper: true, anim: 'bounce' }),
+  P('Chapter heading', { size: 0.075, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: '', shadow: true, spacing: 0.15, upper: true, anim: 'wipe reveal' }),
+  P('Countdown', { size: 0.2, bold: true, color: '#ffffff', stroke: '#000000', strokeW: 0.012, font: IMPACT, bg: '', shadow: true, anim: 'zoom' }),
+  P('Location label', { size: 0.04, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: 'rgba(0,0,0,0.55)', shadow: false, upper: true, spacing: 0.12 }),
+  P('Date and time', { size: 0.036, bold: false, color: '#ffffff', stroke: '', strokeW: 0, font: MONO, bg: '', shadow: true }),
+  P('Username', { size: 0.04, bold: true, color: '#ffffff', stroke: '', strokeW: 0, bg: 'rgba(0,0,0,0.45)', shadow: false }),
+  P('Watermark', { size: 0.035, bold: true, color: 'rgba(255,255,255,0.7)', stroke: '', strokeW: 0, bg: '', shadow: true }),
+  P('Retro neon', { size: 0.09, bold: true, color: '#ff4fd8', stroke: '#6d28d9', strokeW: 0.01, bg: '', shadow: true, upper: true, spacing: 0.1 }),
+  P('Outline only', { size: 0.1, bold: true, color: 'rgba(0,0,0,0)', stroke: '#ffffff', strokeW: 0.01, font: IMPACT, bg: '', shadow: false, upper: true }),
+);
 
 export const EMOJI: Record<string, string[]> = {
   Smileys: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😎 🤓 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 👽 🤖 🎃'.split(' '),
@@ -84,8 +141,9 @@ export const ILLUSTRATIONS: Record<string, { d: string; fill: string; stroke?: s
 };
 
 export const BLENDS: [string, string][] = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['hard-light', 'Hard light'], ['darken', 'Darken'], ['lighten', 'Lighten'], ['color-dodge', 'Colour dodge'], ['color-burn', 'Colour burn'], ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['lighter', 'Add'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
-export const SHAPES = ['rect', 'rounded', 'circle', 'heart', 'star', 'triangle', 'hexagon', 'diamond'] as const;
-export const ANIMS_IN = ['None', 'Fade', 'Zoom in', 'Zoom out', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Spin', 'Pop', 'Bounce', 'Flip', 'Rise', 'Drop', 'Blur', 'Swing', 'Shake'] as const;
-export const ANIMS_OUT = ['None', 'Fade', 'Zoom in', 'Zoom out', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Spin', 'Shrink', 'Flip', 'Fall', 'Blur'] as const;
-export const ANIMS_LOOP = ['None', 'Pulse', 'Float', 'Wobble', 'Spin', 'Shake', 'Heartbeat', 'Swing', 'Flicker'] as const;
-export const FX_LIST = ['RGB split', 'Glitch', 'VHS', 'Film grain', 'Glow', 'Shake', 'Pulse zoom', 'Mirror', 'Pixelate', 'Flash', 'Scanlines', 'Duotone'] as const;
+export type ShapeName = (typeof SHAPES)[number];
+export const SHAPES = ['rect', 'rounded', 'circle', 'oval', 'triangle', 'right triangle', 'pentagon', 'hexagon', 'octagon', 'diamond', 'star', 'star 6', 'heart', 'crescent', 'cross', 'plus', 'arrow right', 'arrow up', 'chevron', 'parallelogram', 'trapezoid', 'speech bubble', 'badge', 'ribbon', 'ticket', 'frame', 'burst'] as const;
+export const ANIMS_IN = ['None', 'Fade', 'Fade from black', 'Fade from white', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Fly in', 'Zoom in', 'Zoom out', 'Pop', 'Bounce', 'Elastic', 'Flip', 'Flip vertical', 'Spin', 'Rotate in', 'Expand', 'Stretch', 'Unfold', 'Skew in', 'Wipe reveal', 'Wipe down reveal', 'Circle reveal', 'Blur', 'Glitch reveal', 'Light sweep', 'Whip', 'Tumble', 'Rise', 'Drop', 'Swing', 'Shake'] as const;
+export const ANIMS_OUT = ['None', 'Fade', 'Fade to black', 'Fade to white', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Fly out', 'Zoom in', 'Zoom out', 'Shrink', 'Collapse', 'Spin', 'Rotate out', 'Flip', 'Flip vertical', 'Blur', 'Glitch out', 'Dissolve', 'Wipe out', 'Circle close', 'Drop down', 'Fall', 'Scatter', 'Light flash', 'Whip'] as const;
+export const ANIMS_LOOP = ['None', 'Pulse', 'Breathe', 'Float', 'Wave', 'Wobble', 'Spin', 'Shake', 'Heartbeat', 'Swing', 'Pendulum', 'Bounce', 'Flicker', 'Neon flicker', 'Glow pulse', 'Shimmer', 'Colour cycle', 'Sway 3D', 'Jelly', 'Drift', 'Tilt', 'Orbit'] as const;
+export const FX_LIST = ['RGB split', 'Glitch', 'VHS', 'Film grain', 'Glow', 'Shake', 'Pulse zoom', 'Mirror', 'Pixelate', 'Flash', 'Scanlines', 'Duotone', 'Blur', 'Sharpen', 'Vignette', 'Invert', 'Posterize', 'Halftone', 'Chromatic edge', 'Light leak', 'Bloom', 'Lens flare', 'Zoom blur', 'Wave', 'Ripple', 'Kaleidoscope', 'Mirror vertical', 'Tilt shift', 'Old film', 'Edge glow', 'Emboss', 'Sketch', 'Cartoon', 'Snow', 'Rain', 'Dust', 'Stutter'] as const;

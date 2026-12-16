@@ -6,7 +6,7 @@ import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
 import { parseCube } from '../engine/lut';
 import { pickFiles } from './dom';
-import { SPATIAL_LIST, VOICE_ENHANCE, type AudioFx, type Spatial } from '../engine/afx';
+import { SPATIAL_LIST, VOICES, VOICE_ENHANCE, type AudioFx, type Spatial } from '../engine/afx';
 import { ANIMS_IN, ANIMS_LOOP, ANIMS_OUT, BLENDS, FONTS, FX_LIST, LOOKS, SHAPES, TEXT_ANIMS, TRANSITIONS } from '../model/presets';
 
 const edit = (f: (c: Clip) => Clip) => { const c = store.clip; if (!c) return; store.begin(); store.live(replaceClip(store.project, f(c))); };
@@ -59,10 +59,10 @@ function lutSection(c: Clip) {
 
 function afxSection(c: Clip) {
   const set = (patch: Partial<AudioFx>) => store.commit(replaceClip(store.project, { ...c, afx: { ...c.afx, ...patch } }));
-  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
+  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp' | 'echo' | 'chorus' | 'limit' | 'deess' | 'lowcut', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
   const mode = h('select', { onchange: (e: Event) => set({ spatial: (e.target as HTMLSelectElement).value as Spatial }) }, ...SPATIAL_LIST.map(([v, l]) => h('option', { value: v, selected: v === (c.afx?.spatial ?? 'off') }, l)));
   return section('Audio effects', field('Spatial', mode), c.afx?.spatial && c.afx.spatial !== 'off' ? plain('Seconds per circle', (x) => x.afx?.period || 0, (x, v) => ({ ...x, afx: { ...x.afx, period: v } }), 0, 20, 0.5, 's') : null,
-    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
+    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), num('Echo', 'echo', 0, 1, 0.05), num('Chorus', 'chorus', 0, 1, 0.05), num('Limiter', 'limit', 0, 1, 0.05), num('De-esser', 'deess', 0, 1, 0.05), num('Cut low rumble', 'lowcut', 0, 1, 0.05), field('Voice style', h('select', { onchange: (e: Event) => set({ voice: (e.target as HTMLSelectElement).value as AudioFx['voice'] }) }, ...VOICES.map((v) => h('option', { value: v, selected: v === (c.afx?.voice ?? 'none') }, v)))), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
     h('p', { class: 'hint' }, '8D and 16D need headphones. 0 seconds per circle uses the default speed. Plays in the preview and in the export.'));
 }
 
