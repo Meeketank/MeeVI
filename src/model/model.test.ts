@@ -119,3 +119,19 @@ describe('keyframes, snapping, history', () => {
     expect(h.undo()).toBe(2); expect(h.redo()).toBe(3); expect(h.canRedo).toBe(false);
   });
 });
+
+import { applyLayout } from './ops';
+describe('layouts', () => {
+  it('fills the two halves of a split screen', () => {
+    const m1: MediaItem = { id: 'a', name: 'a', kind: 'video', dur: 5, w: 1920, h: 1080, hasAudio: false };
+    let p = addMedia(addMedia(newProject('x', '9:16'), m1), { ...m1, id: 'b' });
+    const a = addMediaClip(p, m1, p.tracks.find((t) => t.kind === 'video')!.id, 0); p = a.project;
+    const b = addMediaClip(p, { ...m1, id: 'b' }, p.tracks.find((t) => t.kind === 'overlay')!.id, 0); p = b.project;
+    const q = applyLayout(p, [a.clip.id, b.clip.id], 'Split top and bottom');
+    const ca = getClip(q, a.clip.id)!, cb = getClip(q, b.clip.id)!;
+    expect(ca.y).toBeCloseTo(-0.5); expect(cb.y).toBeCloseTo(0.5);
+    // displayed width of the cropped clip equals the canvas width
+    const cw = 1920 * (1 - ca.crop.l - ca.crop.r), ch = 1080 * (1 - ca.crop.t - ca.crop.b), k = Math.min(1080 / cw, 1920 / ch);
+    expect(cw * k * ca.scale).toBeCloseTo(1080); expect(ch * k * ca.scale).toBeCloseTo(960);
+  });
+});

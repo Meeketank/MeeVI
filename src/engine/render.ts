@@ -2,6 +2,7 @@ import type { Clip, Project } from '../model/types';
 import { clipEnd } from '../model/time';
 import { propAt, sourceTime } from '../model/time';
 import { ILLUSTRATIONS } from '../model/presets';
+import { animMods } from './anim';
 import type { MediaPool } from './media';
 import { seekVideo } from './media';
 
@@ -40,19 +41,48 @@ function scratch(w: number, h: number, key: string): OffscreenCanvas {
 type Src = CanvasImageSource & { videoWidth?: number; videoHeight?: number; width?: number; height?: number };
 const srcSize = (s: Src) => ({ w: (s.videoWidth ?? s.width) as number, h: (s.videoHeight ?? s.height) as number });
 
+function shapePath(shape: string, x: number, y: number, w: number, h: number, r: number): Path2D {
+  const p = new Path2D(), cx = x + w / 2, cy = y + h / 2;
+  switch (shape) {
+    case 'rounded': p.roundRect(x, y, w, h, Math.min(w, h) * r); break;
+    case 'circle': p.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2); break;
+    case 'diamond': p.moveTo(cx, y); p.lineTo(x + w, cy); p.lineTo(cx, y + h); p.lineTo(x, cy); p.closePath(); break;
+    case 'triangle': p.moveTo(cx, y); p.lineTo(x + w, y + h); p.lineTo(x, y + h); p.closePath(); break;
+    case 'hexagon': for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i; const px = cx + (w / 2) * Math.cos(a), py = cy + (h / 2) * Math.sin(a); i ? p.lineTo(px, py) : p.moveTo(px, py); } p.closePath(); break;
+    case 'star': for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (Math.PI / 5) * i, k = i % 2 ? 0.45 : 1; const px = cx + (w / 2) * k * Math.cos(a), py = cy + (h / 2) * k * Math.sin(a); i ? p.lineTo(px, py) : p.moveTo(px, py); } p.closePath(); break;
+    case 'heart': { const t = h * 0.3; p.moveTo(cx, y + h); p.bezierCurveTo(x - w * 0.15, y + h * 0.6, x + w * 0.05, y - t * 0.2, cx, y + t); p.bezierCurveTo(x + w * 0.95, y - t * 0.2, x + w * 1.15, y + h * 0.6, cx, y + h); p.closePath(); break; }
+    default: p.rect(x, y, w, h);
+  }
+  return p;
+}
+
 function drawSource(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, src: Src, local: number) {
   const { w: sw, h: sh } = srcSize(src); if (!sw || !sh) return;
   const cr = c.crop, cx = cr.l * sw, cy = cr.t * sh, cw = sw * (1 - cr.l - cr.r), ch = sh * (1 - cr.t - cr.b);
   if (cw <= 0 || ch <= 0) return;
   const k = c.fit === 'cover' ? Math.max(p.w / cw, p.h / ch) : Math.min(p.w / cw, p.h / ch);
+  if (c.bgFill === 'blur' && c.fit === 'contain') {
+    const kk = Math.max(p.w / cw, p.h / ch);
+    ctx.save(); ctx.filter = 'blur(40px) brightness(0.7)'; ctx.drawImage(src, cx, cy, cw, ch, p.w / 2 - (cw * kk) / 2, p.h / 2 - (ch * kk) / 2, cw * kk, ch * kk); ctx.restore();
+  }
   const sc = propAt(c, 'scale', local);
   ctx.save();
   ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2, p.h / 2 + propAt(c, 'y', local) * p.h / 2);
   ctx.rotate((propAt(c, 'rotation', local) * Math.PI) / 180);
   ctx.scale(sc * (c.flipX ? -1 : 1), sc * (c.flipY ? -1 : 1));
+  const dw = cw * k, dh = ch * k, path = c.shape === 'rect' ? null : shapePath(c.shape, -dw / 2, -dh / 2, dw, dh, c.radius);
+  if (c.shadow) { ctx.save(); ctx.shadowColor = c.shadow.color; ctx.shadowBlur = c.shadow.blur * p.h * 0.05; ctx.shadowOffsetX = c.shadow.x * p.w * 0.05; ctx.shadowOffsetY = c.shadow.y * p.h * 0.05; ctx.fillStyle = '#000'; ctx.fill(path ?? shapePath('rect', -dw / 2, -dh / 2, dw, dh, 0)); ctx.restore(); }
+  if (path) ctx.clip(path);
   ctx.filter = filterCss(c);
-  ctx.drawImage(src, cx, cy, cw, ch, (-cw * k) / 2, (-ch * k) / 2, cw * k, ch * k);
+  ctx.drawImage(src, cx, cy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
+  if (c.border && c.border.w > 0) {
+    ctx.save();
+    ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2, p.h / 2 + propAt(c, 'y', local) * p.h / 2);
+    ctx.rotate((propAt(c, 'rotation', local) * Math.PI) / 180); ctx.scale(sc * (c.flipX ? -1 : 1), sc * (c.flipY ? -1 : 1));
+    ctx.lineWidth = c.border.w * p.h * 0.02; ctx.strokeStyle = c.border.color; ctx.lineJoin = 'round';
+    ctx.stroke(path ?? shapePath('rect', -dw / 2, -dh / 2, dw, dh, 0)); ctx.restore();
+  }
 }
 
 function animProgress(c: Clip, local: number) {
@@ -231,20 +261,81 @@ function transitionBlend(ctx: OffscreenCanvasRenderingContext2D, p: Project, typ
   ctx.restore();
 }
 
+let noise: OffscreenCanvas | null = null;
+function grainTile() {
+  if (noise) return noise;
+  noise = new OffscreenCanvas(256, 256); const g = noise.getContext('2d')!, d = g.createImageData(256, 256);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return noise;
+}
+
+/** Pixel effects on a finished layer. Returns the canvas to composite. */
+function applyFx(p: Project, c: Clip, layer: OffscreenCanvas, local: number): OffscreenCanvas {
+  let cur = layer;
+  for (const f of c.fx) {
+    const a = f.amount, W = p.w, H = p.h, out = scratch(W, H, `fx${f.type}`), g = out.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+    if (f.type === 'RGB split' || f.type === 'Glitch') {
+      const off = W * 0.012 * a * (f.type === 'Glitch' ? 1 + Math.sin(local * 40) : 1);
+      const ch = (col: string, dx: number) => { const t = scratch(W, H, `fxc${col}`), tg = t.getContext('2d')!; tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, W, H); tg.drawImage(cur, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = col; tg.fillRect(0, 0, W, H); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(cur, 0, 0); g.drawImage(t, dx, 0); };
+      g.globalCompositeOperation = 'lighter'; ch('#ff0000', -off); ch('#00ff00', 0); ch('#0000ff', off);
+      if (f.type === 'Glitch') { g.globalCompositeOperation = 'source-over'; const seed = Math.floor(local * 12); for (let i = 0; i < 5; i++) { const r = Math.abs(Math.sin(seed * 12.9898 + i * 78.233)); const y = r * H, hh = H * 0.04 * (1 + r), sh = (Math.sin(seed * 7 + i) * W * 0.08) * a; g.drawImage(out, 0, y, W, hh, sh, y, W, hh); } }
+    } else if (f.type === 'VHS') {
+      g.filter = `blur(${1.2 * a}px) saturate(1.3)`; g.drawImage(cur, 0, 0); g.filter = 'none';
+      g.globalAlpha = 0.18 * a; g.fillStyle = '#000'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2); g.globalAlpha = 1;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3 * a; g.drawImage(cur, W * 0.004, 0); g.globalAlpha = 1;
+    } else if (f.type === 'Film grain') {
+      g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.35 * a; const t = grainTile(), ox = (local * 997) % 256, oy = (local * 1291) % 256;
+      for (let x = -256; x < W; x += 256) for (let y = -256; y < H; y += 256) g.drawImage(t, x + ox, y + oy);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Glow') {
+      g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'screen'; g.filter = `blur(${W * 0.012}px) brightness(1.3)`; g.globalAlpha = 0.7 * a; g.drawImage(cur, 0, 0);
+    } else if (f.type === 'Mirror') {
+      g.drawImage(cur, 0, 0); g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(cur, 0, 0, W / 2, H, 0, 0, W / 2, H); g.restore();
+    } else if (f.type === 'Pixelate') {
+      const px = Math.max(2, Math.round(4 + a * 40)), sm = scratch(Math.ceil(W / px), Math.ceil(H / px), 'fxpix'); const sg = sm.getContext('2d')!; sg.clearRect(0, 0, sm.width, sm.height); sg.drawImage(cur, 0, 0, sm.width, sm.height);
+      g.imageSmoothingEnabled = false; g.drawImage(sm, 0, 0, sm.width, sm.height, 0, 0, W, H);
+    } else if (f.type === 'Flash') {
+      g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = Math.max(0, Math.sin(local * Math.PI * 2 * 1.5)) ** 4 * a; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    } else if (f.type === 'Scanlines') {
+      g.drawImage(cur, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.3 * a; g.fillStyle = '#000'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 2);
+    } else if (f.type === 'Duotone') {
+      g.filter = 'grayscale(1) contrast(1.1)'; g.drawImage(cur, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(255,70,170,${0.55 * a})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgba(80,110,255,${0.6 * a})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-in'; g.drawImage(cur, 0, 0);
+    } else continue;
+    cur = out;
+  }
+  return cur;
+}
+
+/** Composite a layer with motion, blend mode and opacity. */
+function place(ctx: OffscreenCanvasRenderingContext2D, p: Project, c: Clip, layer: CanvasImageSource, local: number, alpha: number) {
+  const m = animMods(c, local);
+  const cx = p.w / 2 + propAt(c, 'x', local) * p.w / 2, cy = p.h / 2 + propAt(c, 'y', local) * p.h / 2;
+  ctx.save();
+  ctx.globalAlpha = alpha * m.a;
+  ctx.globalCompositeOperation = c.blend === 'normal' ? 'source-over' : (c.blend as GlobalCompositeOperation);
+  if (m.blur > 0.1) ctx.filter = `blur(${m.blur}px)`;
+  ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); ctx.rotate((m.rot * Math.PI) / 180); ctx.scale(m.s * m.sx, m.s); ctx.translate(-cx, -cy);
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+}
+
 export function renderFrame(target: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, p: Project, pool: MediaPool, t: number) {
   const ctx = target as OffscreenCanvasRenderingContext2D;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = p.bg; ctx.fillRect(0, 0, p.w, p.h);
   for (const c of activeClips(p, t)) {
     const alpha = clipAlpha(c, t); if (alpha <= 0) continue;
-    const layer = drawLayer(p, pool, c, t); if (!layer) continue;
-    const tr = c.transitionIn, local = t - c.start;
+    const local = t - c.start;
+    let layer = drawLayer(p, pool, c, t); if (!layer) continue;
+    if (c.fx.length) layer = applyFx(p, c, layer, local);
+    const tr = c.transitionIn;
     if (tr && tr.type !== 'None' && local < tr.dur) {
       const prev = p.clips.filter((o) => o.trackId === c.trackId && o.id !== c.id && Math.abs(clipEnd(o) - c.start) < 0.06)[0];
       const to = new OffscreenCanvas(p.w, p.h); to.getContext('2d')!.drawImage(layer, 0, 0);
       const from = prev ? drawLayer(p, pool, prev, clipEnd(prev) - 1e-3, 'layer2') : null;
       transitionBlend(ctx, p, tr.type, from, to, local / tr.dur, alpha);
-    } else { ctx.globalAlpha = alpha; ctx.drawImage(layer, 0, 0); ctx.globalAlpha = 1; }
+    } else place(ctx, p, c, layer, local, alpha);
   }
 }
 

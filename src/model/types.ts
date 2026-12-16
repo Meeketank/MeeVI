@@ -12,6 +12,10 @@ export interface Filter {
   preset: string; // name of a built-in look, '' for none
 }
 export interface Mask { id: string; type: 'blur' | 'mosaic'; x: number; y: number; w: number; h: number; amount: number }
+export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'lighter';
+export type Shape = 'rect' | 'rounded' | 'circle' | 'heart' | 'star' | 'triangle' | 'hexagon' | 'diamond';
+export interface Anim { type: string; dur: number }
+export interface Fx { id: string; type: string; amount: number }
 export interface Transition { type: string; dur: number }
 
 export interface TextStyle {
@@ -42,6 +46,13 @@ export interface Clip {
   emoji?: string;
   chroma?: { color: string; tol: number } | null;
   cutout?: boolean;               // background removed (uses processed media)
+  blend: Blend;
+  shape: Shape; radius: number;   // radius 0..1 for rounded corners
+  border: { w: number; color: string } | null;
+  shadow: { blur: number; x: number; y: number; color: string } | null;
+  animIn: Anim | null; animOut: Anim | null; animLoop: Anim | null;
+  fx: Fx[];
+  bgFill: 'none' | 'blur';        // blurred copy behind a clip that does not fill the frame
 }
 
 export interface Track { id: string; kind: TrackKind; name: string; muted: boolean; locked: boolean; hidden: boolean }

@@ -1,0 +1,80 @@
+import { store } from '../state';
+import { h, download, pickFiles } from './dom';
+import { buildTimeline } from './timeline';
+import { buildPreview } from './preview';
+import { buildInspector } from './inspector';
+import { baseTabs, type Tab } from './panels';
+import { extraTabs } from './tabs';
+import { openExport } from './exportDialog';
+import { ASPECTS, deleteClip, newProject, setAspect, splitClip, duplicateClip } from '../model/ops';
+import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
+
+export function mountApp(root: HTMLElement) {
+  const tabs: Tab[] = [...baseTabs, ...extraTabs];
+  let saved = '';
+  const status = h('span', { class: 'saved' });
+  startAutosave(() => { saved = `Saved ${new Date().toLocaleTimeString()}`; status.textContent = saved; });
+
+  const name = h('input', { class: 'pname', value: store.project.name, onchange: (e: Event) => store.commit({ ...store.project, name: (e.target as HTMLInputElement).value || 'Untitled' }) });
+  const aspect = h('select', { class: 'aspect', title: 'Canvas size', onchange: (e: Event) => store.commit(setAspect(store.project, (e.target as HTMLSelectElement).value)) },
+    ...Object.entries(ASPECTS).map(([k, v]) => h('option', { value: k }, v.label)));
+  const undo = h('button', { class: 'tbtn', title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, '↶');
+  const redo = h('button', { class: 'tbtn', title: 'Redo (Ctrl+Shift+Z)', onclick: () => store.redo() }, '↷');
+
+  const projects = async () => {
+    const list = await listProjects();
+    const modal = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === modal) modal.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Projects'),
+      h('div', { class: 'row2' },
+        h('button', { class: 'btn primary', onclick: () => { store.setProject(newProject('Untitled', aspect.value)); store.pool.files.clear(); modal.remove(); } }, 'New project'),
+        h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('.meeve'); if (!f) return; try { const p = await importProjectFile(f); await openProject(p); modal.remove(); } catch (e) { store.say((e as Error).message); } } }, 'Open .meeve file'),
+        h('button', { class: 'btn', onclick: async () => download(await exportProjectFile(store.project), `${store.project.name}.meeve`) }, 'Save project file')),
+      h('p', { class: 'hint' }, 'Drafts save to this browser automatically. The project file includes your media so you can open it on another device.'),
+      ...(list.length ? list.map((p) => h('div', { class: 'proj' }, h('b', {}, p.name), h('small', {}, `${p.media.length} files, ${new Date(p.updated).toLocaleString()}`),
+        h('button', { class: 'btn small', onclick: async () => { const miss = await openProject(p); modal.remove(); if (miss.length) store.say(`Missing files: ${miss.join(', ')}`); } }, 'Open'),
+        h('button', { class: 'btn small danger', onclick: async (e: Event) => { await deleteProject(p.id); (e.target as HTMLElement).closest('.proj')?.remove(); } }, 'Delete'))) : [h('p', { class: 'hint' }, 'No saved drafts yet.')]),
+      h('button', { class: 'btn', onclick: () => modal.remove() }, 'Close')));
+    document.body.append(modal);
+  };
+
+  const top = h('header', { class: 'top' }, h('div', { class: 'logo' }, h('span', {}, 'M'), 'MeeVE'), name, aspect, undo, redo, status,
+    h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
+
+  const tabBar = h('nav', { class: 'tabs' }), panel = h('div', { class: 'left' });
+  const drawTabs = () => {
+    tabBar.replaceChildren(...tabs.map((t) => h('button', { class: `tab ${store.tab === t.id ? 'on' : ''}`, onclick: () => { store.tab = t.id; drawLeft(); drawTabs(); } }, h('i', {}, t.icon), h('span', {}, t.label))));
+  };
+  const built = new Map<string, HTMLElement>();
+  const drawLeft = () => { const t = tabs.find((x) => x.id === store.tab) ?? tabs[0]; let el = built.get(t.id); if (!el) { el = t.build(); built.set(t.id, el); } panel.replaceChildren(el); };
+
+  const toast = h('div', { class: 'toast' });
+  const main = h('div', { class: 'main' }, h('aside', { class: 'side' }, tabBar, panel), buildPreview(), h('aside', { class: 'insp' }, buildInspector()));
+  root.append(top, main, buildTimeline(), toast);
+  drawTabs(); drawLeft();
+  store.subscribe(() => { undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; aspect.value = Object.entries(ASPECTS).find(([, v]) => v.w === store.project.w && v.h === store.project.h)?.[0] ?? '9:16'; });
+  store.emit(); store.draw();
+
+  // drop files anywhere
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer?.files.length) store.importFiles(e.dataTransfer.files); });
+
+  addEventListener('keydown', (e) => {
+    const tag = (e.target as HTMLElement).tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const mod = e.ctrlKey || e.metaKey, p = store.project, c = store.clip;
+    if (e.code === 'Space') { e.preventDefault(); store.toggle(); }
+    else if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? store.redo() : store.undo(); }
+    else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo(); }
+    else if (e.key === 's' && !mod && c) store.commit(splitClip(p, c.id, store.playhead));
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && c) { e.preventDefault(); store.commit(deleteClip(p, c.id, e.shiftKey)); }
+    else if (e.key === 'd' && mod && c) { e.preventDefault(); store.commit(duplicateClip(p, c.id)); }
+    else if (e.key === 'ArrowLeft') store.seek(store.playhead - (e.shiftKey ? 1 : 1 / p.fps));
+    else if (e.key === 'ArrowRight') store.seek(store.playhead + (e.shiftKey ? 1 : 1 / p.fps));
+    else if (e.key === 'Home') store.seek(0);
+    else if (e.key === 'm') store.commit({ ...p, markers: [...p.markers, store.playhead].sort((a, b) => a - b) });
+    else if (e.key === '=' || e.key === '+') { store.zoom = Math.min(600, store.zoom * 1.25); store.emit(); }
+    else if (e.key === '-') { store.zoom = Math.max(10, store.zoom / 1.25); store.emit(); }
+  });
+  addEventListener('beforeunload', (e) => { if (store.project.clips.length) { e.preventDefault(); } });
+
+  // restore the latest draft
+  listProjects().then(async (l) => { if (l[0] && l[0].clips.length) { const miss = await openProject(l[0]); if (miss.length) store.say(`Some files are missing: ${miss.join(', ')}`); else store.say('Restored your last draft.'); } });
+}

@@ -33,7 +33,8 @@ export function newClip(trackId: string, kind: ClipKind, start: number, dur: num
     id: uid('c'), trackId, kind, start, dur, in: 0, speed: 1, reverse: false, freeze: false,
     x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false, fit: 'contain',
     crop: { l: 0, t: 0, r: 0, b: 0 }, keyframes: {}, filter: { ...NO_FILTER }, masks: [],
-    volume: 1, fadeIn: 0, fadeOut: 0, muted: false, denoise: false, ...extra,
+    volume: 1, fadeIn: 0, fadeOut: 0, muted: false, denoise: false,
+    blend: 'normal', shape: 'rect', radius: 0.12, border: null, shadow: null, animIn: null, animOut: null, animLoop: null, fx: [], bgFill: 'none', ...extra,
   };
 }
 
@@ -226,4 +227,37 @@ export function closeGaps(p: Project, trackId: string): Project {
 
 export function setAspect(p: Project, key: string): Project {
   const a = ASPECTS[key]; return a ? touch({ ...p, w: a.w, h: a.h }) : p;
+}
+
+export interface Cell { x: number; y: number; w: number; h: number } // fractions of the canvas
+export const LAYOUTS: Record<string, { cells: Cell[]; style?: 'pip' }> = {
+  'Split top and bottom': { cells: [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }] },
+  'Split left and right': { cells: [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] },
+  'Three columns': { cells: [0, 1, 2].map((i) => ({ x: i / 3, y: 0, w: 1 / 3, h: 1 })) },
+  'Three rows': { cells: [0, 1, 2].map((i) => ({ x: 0, y: i / 3, w: 1, h: 1 / 3 })) },
+  'Grid 2 by 2': { cells: [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }] },
+  'Big and two small': { cells: [{ x: 0, y: 0, w: 1, h: 0.66 }, { x: 0, y: 0.66, w: 0.5, h: 0.34 }, { x: 0.5, y: 0.66, w: 0.5, h: 0.34 }] },
+  'Picture in picture, bottom right': { style: 'pip', cells: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0.62, y: 0.7, w: 0.34, h: 0.26 }] },
+  'Picture in picture, top left': { style: 'pip', cells: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0.04, y: 0.04, w: 0.34, h: 0.26 }] },
+  'Picture in picture, top right': { style: 'pip', cells: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0.62, y: 0.04, w: 0.34, h: 0.26 }] },
+  'Picture in picture, bottom left': { style: 'pip', cells: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0.04, y: 0.7, w: 0.34, h: 0.26 }] },
+};
+
+/** Put clips into the cells of a layout, cropping each to fill its cell. Clips are laid out in the order given. */
+export function applyLayout(p: Project, ids: string[], name: string): Project {
+  const lay = LAYOUTS[name]; if (!lay) return p;
+  let out = p;
+  ids.slice(0, lay.cells.length).forEach((id, i) => {
+    const c = getClip(out, id); if (!c) return;
+    const m = out.media.find((q) => q.id === c.mediaId); const cell = lay.cells[i];
+    const sw = m?.w || p.w, sh = m?.h || p.h, ca = (cell.w * p.w) / (cell.h * p.h), sa = sw / sh;
+    const crop = { l: 0, t: 0, r: 0, b: 0 };
+    if (sa > ca) { const cut = (1 - ca / sa) / 2; crop.l = cut; crop.r = cut; } else { const cut = (1 - sa / ca) / 2; crop.t = cut; crop.b = cut; }
+    const cw = sw * (1 - crop.l - crop.r), ch = sh * (1 - crop.t - crop.b), k = Math.min(p.w / cw, p.h / ch);
+    const scale = (cell.w * p.w) / (cw * k);
+    const pip = lay.style === 'pip' && i > 0;
+    out = replaceClip(out, { ...c, crop, fit: 'contain', scale, x: (cell.x + cell.w / 2) * 2 - 1, y: (cell.y + cell.h / 2) * 2 - 1, rotation: 0, keyframes: {},
+      shape: pip ? 'rounded' : 'rect', border: pip ? { w: 1.2, color: '#ffffff' } : null, shadow: pip ? { blur: 1, x: 0, y: 0.4, color: 'rgba(0,0,0,.5)' } : null });
+  });
+  return out;
 }

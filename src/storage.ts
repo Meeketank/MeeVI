@@ -1,0 +1,62 @@
+import { store } from './state';
+import type { Project } from './model/types';
+
+const DB = 'meeve', V = 1;
+function open(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB, V);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('projects', { keyPath: 'id' }); d.createObjectStore('media'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+const wrap = <T>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+export async function saveProject(p: Project) { const d = await open(); await wrap(d.transaction('projects', 'readwrite').objectStore('projects').put(p)); }
+export async function listProjects(): Promise<Project[]> {
+  const d = await open(); const all = await wrap(d.transaction('projects').objectStore('projects').getAll() as IDBRequest<Project[]>);
+  return all.sort((a, b) => b.updated - a.updated);
+}
+export async function deleteProject(id: string) { const d = await open(); await wrap(d.transaction('projects', 'readwrite').objectStore('projects').delete(id)); }
+async function putMedia(id: string, blob: Blob) { const d = await open(); await wrap(d.transaction('media', 'readwrite').objectStore('media').put(blob, id)); }
+async function getMedia(id: string) { const d = await open(); return wrap(d.transaction('media').objectStore('media').get(id) as IDBRequest<Blob | undefined>); }
+
+/** Load a project's media into the pool, reporting any file that has gone missing. */
+export async function openProject(p: Project): Promise<string[]> {
+  store.pool.files.clear();
+  const missing: string[] = [];
+  for (const m of p.media) {
+    const b = await getMedia(m.id);
+    if (!b) { missing.push(m.name); continue; }
+    try { await store.pool.add(b, m.name, m.id); } catch { missing.push(m.name); }
+  }
+  store.setProject(p);
+  return missing;
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+export function startAutosave(onSaved: () => void) {
+  store.dirty = () => { clearTimeout(timer); timer = setTimeout(async () => { try { await saveProject(store.project); onSaved(); } catch { /* storage full: keep editing */ } }, 800); };
+  store.persistMedia = (id) => { const f = store.pool.files.get(id); if (f) putMedia(id, f.blob).catch(() => store.say('Not enough browser storage to keep this file for next time.')); };
+}
+
+/** .meeve file: 4-byte header length, JSON header, then raw media blobs. */
+export async function exportProjectFile(p: Project): Promise<Blob> {
+  const parts: Blob[] = [], sizes: Record<string, number> = {};
+  for (const m of p.media) { const f = store.pool.files.get(m.id); if (f) { parts.push(f.blob); sizes[m.id] = f.blob.size; } }
+  const head = new TextEncoder().encode(JSON.stringify({ magic: 'MEEVE1', project: p, sizes, types: Object.fromEntries(p.media.map((m) => [m.id, store.pool.files.get(m.id)?.blob.type ?? ''])) }));
+  const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
+  return new Blob([len, head, ...parts], { type: 'application/x-meeve' });
+}
+export async function importProjectFile(file: Blob): Promise<Project> {
+  const buf = await file.arrayBuffer(); const n = new DataView(buf).getUint32(0);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { magic: string; project: Project; sizes: Record<string, number>; types: Record<string, string> };
+  if (head.magic !== 'MEEVE1') throw new Error('This is not a MeeVE project file.');
+  let off = 4 + n;
+  for (const m of head.project.media) {
+    const size = head.sizes[m.id]; if (size === undefined) continue;
+    await putMedia(m.id, new Blob([buf.slice(off, off + size)], { type: head.types[m.id] })); off += size;
+  }
+  const p = { ...head.project, id: `p_${Date.now().toString(36)}`, updated: Date.now() };
+  await saveProject(p);
+  return p;
+}

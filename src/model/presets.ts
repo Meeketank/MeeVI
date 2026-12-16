@@ -82,3 +82,10 @@ export const ILLUSTRATIONS: Record<string, { d: string; fill: string; stroke?: s
   Bell: { d: 'M12 2a6 6 0 00-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 00-6-6zM10 19a2 2 0 004 0z', fill: '#ffc933' },
   Eye: { d: 'M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z', fill: '#ffffff' },
 };
+
+export const BLENDS: [string, string][] = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['hard-light', 'Hard light'], ['darken', 'Darken'], ['lighten', 'Lighten'], ['color-dodge', 'Colour dodge'], ['color-burn', 'Colour burn'], ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['lighter', 'Add'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
+export const SHAPES = ['rect', 'rounded', 'circle', 'heart', 'star', 'triangle', 'hexagon', 'diamond'] as const;
+export const ANIMS_IN = ['None', 'Fade', 'Zoom in', 'Zoom out', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Spin', 'Pop', 'Bounce', 'Flip', 'Rise', 'Drop', 'Blur', 'Swing', 'Shake'] as const;
+export const ANIMS_OUT = ['None', 'Fade', 'Zoom in', 'Zoom out', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Spin', 'Shrink', 'Flip', 'Fall', 'Blur'] as const;
+export const ANIMS_LOOP = ['None', 'Pulse', 'Float', 'Wobble', 'Spin', 'Shake', 'Heartbeat', 'Swing', 'Flicker'] as const;
+export const FX_LIST = ['RGB split', 'Glitch', 'VHS', 'Film grain', 'Glow', 'Shake', 'Pulse zoom', 'Mirror', 'Pixelate', 'Flash', 'Scanlines', 'Duotone'] as const;
