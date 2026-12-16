@@ -7,6 +7,7 @@ import { buildInspector } from './inspector';
 import { baseTabs, type Tab } from './panels';
 import { extraTabs } from './tabs';
 import { openExport } from './exportDialog';
+import { openTeleprompter } from './teleprompter';
 import { ASPECTS, deleteClip, newProject, setAspect, splitClip, duplicateClip } from '../model/ops';
 import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
 
@@ -41,8 +42,13 @@ export function mountApp(root: HTMLElement) {
     document.body.append(modal);
   };
 
+  const shortcuts = () => {
+    const rows: [string, string][] = [['Space', 'Play or pause'], ['S', 'Split selected clip at playhead'], ['Delete', 'Delete clip (Shift: ripple delete)'], ['Ctrl+D', 'Duplicate clip'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo and redo'], ['Left, Right', 'Step one frame (Shift: one second)'], ['Home', 'Go to start'], ['M', 'Add a marker'], ['+ and -', 'Zoom the timeline'], ['Ctrl+wheel', 'Zoom the timeline'], ['Drag on preview', 'Move the selected clip'], ['Corner handle', 'Resize the selected clip']];
+    const m = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m) m.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'keys' }, ...rows.flatMap(([k, d]) => [h('kbd', {}, k), h('span', {}, d)])), h('button', { class: 'btn', onclick: () => m.remove() }, 'Close')));
+    document.body.append(m);
+  };
   const top = h('header', { class: 'top' }, h('div', { class: 'logo' }, h('span', {}, 'M'), 'MeeVE'), name, aspect, undo, redo, status,
-    h('span', { class: 'sp' }), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
+    h('span', { class: 'sp' }), h('button', { class: 'btn', title: 'Scrolling script with camera recording', onclick: openTeleprompter }, 'Teleprompter'), h('button', { class: 'tbtn', title: 'Keyboard shortcuts', onclick: shortcuts }, '?'), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
 
   const tabBar = h('nav', { class: 'tabs' }), panel = h('div', { class: 'left' });
   const drawTabs = () => {
