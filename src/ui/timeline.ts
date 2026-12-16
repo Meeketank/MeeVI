@@ -53,7 +53,8 @@ export function buildTimeline(): HTMLElement {
   function trackRow(t: Track, z: number, width: number) {
     const row = h('div', { class: `row ${t.hidden ? 'off' : ''}`, 'data-track': t.id, style: { height: `${ROW_H(t)}px` } });
     const label = h('div', { class: 'row-label' },
-      h('i', { class: `dot k-${t.kind}` }), h('span', { class: 'rn' }, t.name),
+      h('i', { class: `dot k-${t.kind}` }), h('span', { class: 'rn', title: 'Double-click to rename', ondblclick: (e: Event) => { const el = e.target as HTMLElement; el.contentEditable = 'true'; el.focus(); const done = () => { el.contentEditable = 'false'; const nm = (el.textContent ?? '').trim() || t.name; store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? { ...x, name: nm } : x)) }); }; el.onblur = done; el.onkeydown = (k) => { if (k.key === 'Enter') { k.preventDefault(); el.blur(); } }; } }, t.name),
+      h('button', { title: 'Solo: hear only this track', class: t.solo ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? { ...x, solo: !x.solo } : x)) }) }, 'S'),
       h('button', { title: t.kind === 'audio' || t.kind === 'music' ? 'Mute track' : 'Hide track', class: t.muted || t.hidden ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? (t.kind === 'audio' || t.kind === 'music' ? { ...x, muted: !x.muted } : { ...x, hidden: !x.hidden }) : x)) }) }, t.kind === 'audio' || t.kind === 'music' ? icon('mute', 13) : icon('eye', 13)),
       h('button', { title: 'Lock track', class: t.locked ? 'on' : '', onclick: () => store.commit({ ...store.project, tracks: store.project.tracks.map((x) => (x.id === t.id ? { ...x, locked: !x.locked } : x)) }) }, icon('lock', 13)));
     const lane = h('div', { class: 'lane', style: { width: `${width}px` } });

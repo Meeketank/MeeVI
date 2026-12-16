@@ -62,7 +62,7 @@ export interface Clip {
   bgFill: 'none' | 'blur';        // blurred copy behind a clip that does not fill the frame
 }
 
-export interface Track { id: string; kind: TrackKind; name: string; muted: boolean; locked: boolean; hidden: boolean }
+export interface Track { id: string; kind: TrackKind; name: string; muted: boolean; locked: boolean; hidden: boolean; solo?: boolean }
 
 export interface MediaItem {
   id: string; name: string; kind: 'video' | 'image' | 'audio';

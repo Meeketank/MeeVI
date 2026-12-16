@@ -53,7 +53,7 @@ function gainCurve(c: Clip, track: boolean, from: number, len: number, duck?: { 
  */
 export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, from: number, when: number, to = Infinity): () => void {
   const nodes: AudioScheduledSourceNode[] = [];
-  const mutedTracks = new Set(p.tracks.filter((t) => t.muted).map((t) => t.id));
+  const anySolo = p.tracks.some((t) => t.solo), mutedTracks = new Set(p.tracks.filter((t) => t.muted || (anySolo && !t.solo)).map((t) => t.id));
   const musicTracks = new Set(p.tracks.filter((t) => t.kind === 'music').map((t) => t.id));
   const total = p.clips.reduce((m, c) => Math.max(m, clipEnd(c)), 0);
   const duck = p.duck ? { env: speechEnvelope(p, pool, total), amount: p.duck } : undefined;
