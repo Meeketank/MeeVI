@@ -1,6 +1,6 @@
 import { store } from '../state';
 import { h, download } from './dom';
-import { canExport, exportProject, outputSize } from '../engine/export';
+import { canExport, canRecord, exportProject, outputSize } from '../engine/export';
 import { duration } from '../model/ops';
 import { formatVtt } from '../ai/captions';
 import { clipEnd } from '../model/time';
@@ -29,7 +29,7 @@ export function openExport() {
     h('label', { class: 'check' }, h('button', { class: 'btn small', onclick: () => { const tt = p.tracks.find((t) => t.kind === 'text')?.id, ls = store.project.clips.filter((c) => c.trackId === tt && c.text).sort((a, b) => a.start - b.start).map((c) => ({ text: c.text!.text, start: c.start, end: clipEnd(c), words: [] })); if (!ls.length) { store.say('No text on the timeline to export.'); return; } const L = formatVtt(ls); download(new Blob([L], { type: 'text/vtt' }), `${store.project.name || 'meeve'}.vtt`); } }, 'Subtitles .vtt')), h('label', { class: 'check' }, audio, 'Include audio'), h('label', { class: 'check' }, norm, 'Even out volume (raise quiet exports to full level)'), bar, note, h('div', { class: 'row2' }, go, cancel)));
   cancel.onclick = () => { ctl.abort(); modal.remove(); };
   go.onclick = async () => {
-    if (!canExport()) { note.textContent = 'This browser cannot export video. Please use a recent Chrome, Edge or Safari.'; return; }
+    if (!canExport() && !canRecord() && fmtSel.value !== 'gif') { note.textContent = 'This browser cannot export video. Please use a recent Chrome, Edge or Safari.'; return; }
     go.setAttribute('disabled', ''); bar.style.display = 'block'; store.pause();
     try {
       const r = await exportProject(store.project, store.pool, { shortSide: Number(q.value), fps: Number(fps.value), mbps: Number(br.value) || 8, format: fmtSel.value as 'mp4' | 'webm' | 'gif', audio: audio.checked, normalize: norm.checked, signal: ctl.signal, onProgress: (v, n) => { bar.value = v; note.textContent = n; } });

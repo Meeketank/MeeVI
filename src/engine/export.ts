@@ -6,6 +6,8 @@ import { mixOffline, loadAudio, peakOf } from './audio';
 import type { MediaPool } from './media';
 import { prepareFrame, renderFrame } from './render';
 import { GifWriter } from './gif';
+import { ensurePitch } from './pitch';
+import { scheduleMix } from './audio';
 
 export interface ExportOpts {
   shortSide: number;      // 480 .. 2160
@@ -19,6 +21,28 @@ export interface ExportOpts {
 }
 
 export const canExport = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+export const canRecord = () => typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+
+/** Fallback for browsers without WebCodecs: records the canvas and the mixed audio in real time with MediaRecorder. */
+async function exportRecorded(src: Project, pool: MediaPool, o: ExportOpts): Promise<{ blob: Blob; ext: string; mime: string }> {
+  const { w, h } = outputSize(src, o.shortSide), p: Project = { ...src, w, h }, total = duration(p);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d')!;
+  const stream = cv.captureStream(o.fps); const ac = new AudioContext(); let stop: (() => void) | null = null;
+  if (o.audio) { await loadAudio(src, pool); await ensurePitch(ac); const dest = ac.createMediaStreamDestination(); const g = ac.createGain(); g.connect(dest); stop = scheduleMix(new Proxy(ac, { get: (t, k) => (k === 'destination' ? g : typeof (t as never)[k] === 'function' ? ((t as never)[k] as () => unknown).bind(t) : (t as never)[k]) }) as unknown as AudioContext, p, pool, 0, ac.currentTime + 0.1); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
+  const rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: Math.round(o.mbps * 1e6) }), parts: Blob[] = [];
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  const done = new Promise<void>((r) => { rec.onstop = () => r(); });
+  rec.start(500); const t0 = performance.now();
+  while (true) {
+    const t = (performance.now() - t0) / 1000; if (t >= total || o.signal?.aborted) break;
+    await prepareFrame(p, pool, t); renderFrame(ctx, p, pool, t); o.onProgress?.(t / total, `Recording in real time, ${Math.ceil(total - t)}s left`);
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+  }
+  rec.stop(); stop?.(); await done; void ac.close();
+  if (o.signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+  const type = rec.mimeType || 'video/webm'; return { blob: new Blob(parts, { type }), ext: type.includes('mp4') ? 'mp4' : 'webm', mime: type };
+}
 
 export function outputSize(p: Project, shortSide: number) {
   const k = shortSide / Math.min(p.w, p.h);
@@ -38,7 +62,8 @@ async function pickVideoCodec(fmt: 'mp4' | 'webm', w: number, h: number, fps: nu
 }
 
 export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts): Promise<{ blob: Blob; ext: string; mime: string }> {
-  if (!canExport()) throw new Error('This browser cannot export video yet. Use a recent Chrome, Edge, or Safari 16.4 or newer.');
+  if (!canExport() && canRecord() && o.format !== 'gif') return exportRecorded(src, pool, o);
+  if (!canExport() && o.format !== 'gif') throw new Error('This browser cannot export video yet. Use a recent Chrome, Edge, or Safari 16.4 or newer.');
   const { w, h } = outputSize(src, o.shortSide);
   const p: Project = { ...src, w, h };
   const total = duration(p); if (total <= 0) throw new Error('The timeline is empty.');

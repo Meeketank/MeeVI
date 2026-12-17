@@ -20,7 +20,7 @@ ctx.onmessage = async (e) => {
     const asr = loaded.get(key)!;
     ctx.postMessage({ id, type: 'progress', value: 0, note: 'Listening' });
     const opts: Record<string, unknown> = { chunk_length_s: 30, stride_length_s: 5, task: 'transcribe', return_timestamps: 'word' };
-    if (language) opts.language = language;
+    if (language === '__en') opts.task = 'translate'; else if (language) opts.language = language;
     let out;
     try { out = await asr(audio, opts); } catch { opts.return_timestamps = true; out = await asr(audio, opts); }
     ctx.postMessage({ id, type: 'done', chunks: out.chunks ?? [], text: out.text });

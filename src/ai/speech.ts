@@ -5,7 +5,7 @@ import type { MediaPool } from '../engine/media';
 import { duration } from '../model/ops';
 import { mixOffline, loadAudio } from '../engine/audio';
 
-export const LANGUAGES: [string, string][] = [['', 'Detect automatically'], ['english', 'English'], ['hindi', 'Hindi'], ['marathi', 'Marathi'], ['gujarati', 'Gujarati'], ['bengali', 'Bengali'], ['tamil', 'Tamil'], ['telugu', 'Telugu'], ['kannada', 'Kannada'], ['urdu', 'Urdu'], ['punjabi', 'Punjabi'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian'], ['arabic', 'Arabic'], ['russian', 'Russian'], ['turkish', 'Turkish'], ['indonesian', 'Indonesian'], ['japanese', 'Japanese'], ['korean', 'Korean'], ['chinese', 'Chinese']];
+export const LANGUAGES: [string, string][] = [['', 'Detect automatically'], ['__en', 'Any language, translate to English'], ['english', 'English'], ['hindi', 'Hindi'], ['marathi', 'Marathi'], ['gujarati', 'Gujarati'], ['bengali', 'Bengali'], ['tamil', 'Tamil'], ['telugu', 'Telugu'], ['kannada', 'Kannada'], ['urdu', 'Urdu'], ['punjabi', 'Punjabi'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['portuguese', 'Portuguese'], ['italian', 'Italian'], ['arabic', 'Arabic'], ['russian', 'Russian'], ['turkish', 'Turkish'], ['indonesian', 'Indonesian'], ['japanese', 'Japanese'], ['korean', 'Korean'], ['chinese', 'Chinese']];
 
 let worker: Worker | null = null, nextId = 1;
 

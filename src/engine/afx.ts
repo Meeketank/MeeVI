@@ -1,13 +1,13 @@
 import { pitchNode, pitchReady } from './pitch';
 /** Per-clip audio effects: 8D and 16D spatial orbit, bass and treble, room reverb. Also used by the standalone file converter. */
 export type Spatial = 'off' | '8d' | '16d' | 'pan';
-export interface AudioFx { spatial: Spatial; period: number; bass: number; mid: number; treble: number; reverb: number; comp: number; echo: number; chorus: number; flanger: number; pitch: number; limit: number; deess: number; lowcut: number; voice: Voice }
+export interface AudioFx { spatial: Spatial; period: number; bass: number; mid: number; treble: number; reverb: number; comp: number; echo: number; chorus: number; flanger: number; pitch: number; gate: number; vocal: 'off' | 'isolate' | 'remove'; limit: number; deess: number; lowcut: number; voice: Voice }
 export type Voice = 'none' | 'robot' | 'telephone' | 'radio' | 'megaphone' | 'underwater' | 'walkie talkie' | 'small speaker'
 export const VOICES: Voice[] = ['none', 'robot', 'telephone', 'radio', 'megaphone', 'underwater', 'walkie talkie', 'small speaker']
-export const NO_AFX: AudioFx = { spatial: 'off', period: 0, bass: 0, mid: 0, treble: 0, reverb: 0, comp: 0, echo: 0, chorus: 0, flanger: 0, pitch: 0, limit: 0, deess: 0, lowcut: 0, voice: 'none' };
+export const NO_AFX: AudioFx = { spatial: 'off', period: 0, bass: 0, mid: 0, treble: 0, reverb: 0, comp: 0, echo: 0, chorus: 0, flanger: 0, pitch: 0, gate: 0, vocal: 'off', limit: 0, deess: 0, lowcut: 0, voice: 'none' };
 export const SPATIAL_LIST: [Spatial, string][] = [['off', 'Off'], ['8d', '8D (sound circles your head)'], ['16d', '16D (faster, with height and distance)'], ['pan', 'Left and right sweep']];
 const DEFAULT_PERIOD: Record<Spatial, number> = { off: 0, '8d': 8, '16d': 4, pan: 6 };
-export const isAfx = (f?: Partial<AudioFx>) => !!f && (f.spatial !== undefined && f.spatial !== 'off' || !!f.bass || !!f.mid || !!f.treble || !!f.reverb || !!f.comp || !!f.echo || !!f.chorus || !!f.flanger || !!f.pitch || !!f.limit || !!f.deess || !!f.lowcut || (!!f.voice && f.voice !== 'none'));
+export const isAfx = (f?: Partial<AudioFx>) => !!f && (f.spatial !== undefined && f.spatial !== 'off' || !!f.bass || !!f.mid || !!f.treble || !!f.reverb || !!f.comp || !!f.echo || !!f.chorus || !!f.flanger || !!f.pitch || !!f.gate || (!!f.vocal && f.vocal !== 'off') || !!f.limit || !!f.deess || !!f.lowcut || (!!f.voice && f.voice !== 'none'));
 
 /** Where the sound sits at time t (seconds) as x (right), y (up), z (front). Head is at the origin. */
 export function orbit(mode: Spatial, period: number, t: number): { x: number; y: number; z: number } {
@@ -38,6 +38,15 @@ export function applyAfx(ctx: BaseAudioContext, input: AudioNode, fx: Partial<Au
     const conv = ctx.createConvolver(); conv.buffer = impulse(ctx, 2.2); const wet = ctx.createGain(), dry = ctx.createGain(), sum = ctx.createGain();
     wet.gain.value = fx!.reverb; dry.gain.value = 1 - fx!.reverb * 0.4; tail.connect(dry); tail.connect(conv); conv.connect(wet); dry.connect(sum); wet.connect(sum); tail = sum;
   }
+  if (fx!.vocal && fx!.vocal !== 'off') {
+    // vocals sit in the centre of most mixes: the middle (L+R) keeps them, the sides (L-R) hold everything else
+    const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2), inv = ctx.createGain(); inv.gain.value = -1; tail.connect(sp);
+    const out = ctx.createGain(); out.gain.value = 0.7; mg.connect(out);
+    if (fx!.vocal === 'isolate') { const sum = ctx.createGain(); sp.connect(sum, 0); sp.connect(sum, 1); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.35; sum.connect(bp); bp.connect(mg, 0, 0); bp.connect(mg, 0, 1); }
+    else { const diff = ctx.createGain(); sp.connect(diff, 0); const n = ctx.createGain(); n.gain.value = -1; sp.connect(n, 1); n.connect(diff); diff.connect(mg, 0, 0); diff.connect(mg, 0, 1); }
+    tail = out;
+  }
+  if (fx!.gate) { const gt = ctx.createDynamicsCompressor(); gt.threshold.value = -60 + (1 - fx!.gate) * 30; gt.ratio.value = 1; gt.knee.value = 0; const ex = ctx.createGain(); ex.gain.value = 1; tail.connect(gt); const sh = ctx.createWaveShaper(), cv = new Float32Array(2048), th = 0.003 + fx!.gate * 0.03; for (let i = 0; i < 2048; i++) { const x = (i / 2047) * 2 - 1, a = Math.abs(x); cv[i] = a < th ? x * (a / th) ** 2 : x; } sh.curve = cv; gt.connect(sh); sh.connect(ex); tail = ex; }
   if (fx!.lowcut) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 40 + fx!.lowcut * 200; tail.connect(f); tail = f; }
   if (fx!.deess) { const f = ctx.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = 6800; f.Q.value = 2; f.gain.value = -fx!.deess * 9; tail.connect(f); tail = f; }
   if (fx!.echo) { const d = ctx.createDelay(1.5); d.delayTime.value = 0.32; const fb = ctx.createGain(); fb.gain.value = 0.38 * fx!.echo + 0.1; const wet = ctx.createGain(); wet.gain.value = fx!.echo * 0.8; const sum = ctx.createGain(); tail.connect(sum); tail.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(sum); tail = sum; }

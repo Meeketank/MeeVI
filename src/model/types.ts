@@ -23,6 +23,7 @@ export interface Transition { type: string; dur: number; color?: string; soft?: 
 
 export interface TextStyle {
   text: string; font: string; size: number; color: string; bold: boolean; italic: boolean;
+  color2?: string; // second colour: text fades from `color` at the top to this at the bottom
   spacing?: number; lineHeight?: number; upper?: boolean; // letter spacing in em, line height multiplier, ALL CAPS
   align: 'left' | 'center' | 'right'; stroke: string; strokeW: number; bg: string;
   shadow: boolean; anim: string; // in/out animation preset name
@@ -62,6 +63,7 @@ export interface Clip {
   shape: Shape; radius: number;   // radius 0..1 for rounded corners
   border: { w: number; color: string } | null;
   shadow: { blur: number; x: number; y: number; color: string } | null;
+  glow?: { color: string; amount: number } | null; // soft light around the clip, amount 0..2
   animIn: Anim | null; animOut: Anim | null; animLoop: Anim | null;
   fx: Fx[];
   lut?: { id: string; amount: number };

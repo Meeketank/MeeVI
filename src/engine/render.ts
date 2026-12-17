@@ -170,7 +170,8 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
   words.forEach((w, i) => {
     const y = top + i * lh;
     if (s.stroke && s.strokeW) { ctx.lineWidth = s.strokeW * p.h * 2; ctx.strokeStyle = s.stroke; ctx.lineJoin = 'round'; ctx.strokeText(w, xAnchor, y); }
-    ctx.fillStyle = s.color; ctx.fillText(w, xAnchor, y);
+    if (s.color2) { const gr = ctx.createLinearGradient(0, y - lh / 2, 0, y + lh / 2); gr.addColorStop(0, s.color); gr.addColorStop(1, s.color2); ctx.fillStyle = gr; } else ctx.fillStyle = s.color;
+    ctx.fillText(w, xAnchor, y);
     const at = shown.indexOf(w, cursor); const lineStart = at < 0 ? cursor : at; cursor = lineStart + w.length;
     if (s.hl && s.hl.to > lineStart && s.hl.from < lineStart + w.length) {
       const a = Math.max(0, s.hl.from - lineStart), b = Math.min(w.length, s.hl.to - lineStart), full = ctx.measureText(w).width, pre = ctx.measureText(w.slice(0, a)).width, seg = w.slice(a, b);
@@ -465,6 +466,7 @@ function place(ctx: OffscreenCanvasRenderingContext2D, p: Project, c: Clip, laye
   const fl = [m.blur > 0.1 ? `blur(${m.blur}px)` : '', Math.abs(m.br - 1) > 0.01 ? `brightness(${Math.max(0, m.br)})` : '', Math.abs(m.hue) > 0.5 ? `hue-rotate(${m.hue}deg)` : ''].filter(Boolean).join(' ');
   if (fl) ctx.filter = fl;
   ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); const ax = (c.anchorX ?? 0) * p.w / 2, ay = (c.anchorY ?? 0) * p.h / 2; ctx.translate(ax, ay); ctx.rotate((m.rot * Math.PI) / 180); ctx.transform(1, c.skewY ?? 0, m.sk + (c.skewX ?? 0), 1, 0, 0); ctx.scale(m.s * m.sx, m.s * m.sy); ctx.translate(-ax, -ay); ctx.translate(-cx, -cy);
+  if (c.glow && c.glow.amount > 0) { ctx.shadowColor = c.glow.color; ctx.shadowBlur = c.glow.amount * p.h * 0.03; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
   if (m.wx < 1 || m.wy < 1 || m.circ < 1) { ctx.beginPath(); if (m.circ < 1) ctx.arc(cx, cy, Math.hypot(p.w, p.h) / 2 * m.circ, 0, Math.PI * 2); else ctx.rect(0, 0, p.w * m.wx, p.h * m.wy); ctx.clip(); }
   if (c.corners?.some((v) => v) || c.tiltX || c.tiltY) {
     const W = p.w, H = p.h, k = c.corners ?? [], tx = (c.tiltX ?? 0) * 0.3, ty = (c.tiltY ?? 0) * 0.3;
