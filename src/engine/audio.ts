@@ -88,10 +88,10 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, 
   return () => nodes.forEach((n) => { try { n.stop(); } catch { /* already stopped */ } });
 }
 
-export async function mixOffline(p: Project, pool: MediaPool, total: number, sampleRate = 48000): Promise<AudioBuffer> {
+export async function mixOffline(p: Project, pool: MediaPool, total: number, sampleRate = 48000, from = 0): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(total * sampleRate)), sampleRate);
   await ensurePitch(ctx);
-  scheduleMix(ctx, p, pool, 0, 0, total);
+  scheduleMix(ctx, p, pool, from, 0, from + total);
   return ctx.startRendering();
 }
 

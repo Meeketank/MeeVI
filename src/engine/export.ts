@@ -15,6 +15,8 @@ export interface ExportOpts {
   mbps: number;
   format: 'mp4' | 'webm' | 'gif';
   audio: boolean;
+  codec?: 'auto' | 'hevc' | 'av1'; // video codec; falls back to the default if the browser cannot encode it
+  range?: [number, number];        // export only this part of the timeline, seconds
   normalize?: boolean;    // scale the mix so its loudest peak sits just under full scale
   onProgress?: (done: number, note: string) => void;
   signal?: AbortSignal;
@@ -50,10 +52,13 @@ export function outputSize(p: Project, shortSide: number) {
   return { w: even(p.w), h: even(p.h) };
 }
 
-async function pickVideoCodec(fmt: 'mp4' | 'webm', w: number, h: number, fps: number, bitrate: number) {
-  const list = fmt === 'mp4'
+async function pickVideoCodec(fmt: 'mp4' | 'webm', w: number, h: number, fps: number, bitrate: number, want: ExportOpts['codec'] = 'auto') {
+  const alt: string[][] = want === 'hevc' && fmt === 'mp4' ? [['hvc1.1.6.L153.B0', 'hevc'], ['hvc1.1.6.L120.B0', 'hevc']] : want === 'av1' ? [['av01.0.08M.08', 'av1'], ['av01.0.05M.08', 'av1']] : [];
+  const list = alt.length ? [...alt, ...(fmt === 'mp4'
     ? [['avc1.640033', 'avc'], ['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42001f', 'avc']]
-    : [['vp09.00.40.08', 'vp9'], ['vp8', 'vp8']];
+    : [['vp09.00.40.08', 'vp9'], ['vp8', 'vp8']])] : (fmt === 'mp4'
+    ? [['avc1.640033', 'avc'], ['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42001f', 'avc']]
+    : [['vp09.00.40.08', 'vp9'], ['vp8', 'vp8']]);
   for (const [codec, mux] of list) {
     const cfg = { codec, width: w, height: h, bitrate, framerate: fps } as VideoEncoderConfig;
     try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { cfg, mux }; } catch { /* try next */ }
@@ -66,7 +71,7 @@ export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts
   if (!canExport() && o.format !== 'gif') throw new Error('This browser cannot export video yet. Use a recent Chrome, Edge, or Safari 16.4 or newer.');
   const { w, h } = outputSize(src, o.shortSide);
   const p: Project = { ...src, w, h };
-  const total = duration(p); if (total <= 0) throw new Error('The timeline is empty.');
+  const full = duration(p), r0 = Math.max(0, Math.min(o.range?.[0] ?? 0, full)), r1 = Math.max(r0, Math.min(o.range?.[1] ?? full, full)), total = r1 - r0; if (total <= 0) throw new Error('The timeline is empty.');
   const frames = Math.ceil(total * o.fps);
   const bitrate = Math.round(o.mbps * 1e6);
   if (o.format === 'gif') {
@@ -74,28 +79,28 @@ export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts
     const gp: Project = { ...src, w: gw, h: gh }, cv = new OffscreenCanvas(gw, gh), cx = cv.getContext('2d', { willReadFrequently: true })!, gifw = new GifWriter(gw, gh);
     for (let i = 0; i < n; i++) {
       if (o.signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-      const t = Math.min(i / gf, total - 1e-4); await prepareFrame(gp, pool, t); renderFrame(cx, gp, pool, t);
+      const t = r0 + Math.min(i / gf, total - 1e-4); await prepareFrame(gp, pool, t); renderFrame(cx, gp, pool, t);
       gifw.addFrame(cx.getImageData(0, 0, gw, gh).data, Math.max(2, Math.round(100 / gf)));
       if (i % 3 === 0) { o.onProgress?.(i / n, `Frame ${i} of ${n}`); await new Promise((r) => setTimeout(r, 0)); }
     }
     o.onProgress?.(1, 'Done'); return { blob: gifw.finish(), ext: 'gif', mime: 'image/gif' };
   }
   let fmt: 'mp4' | 'webm' = o.format;
-  let picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate);
+  let picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate, o.codec);
   if (!picked && fmt === 'mp4') { fmt = 'webm'; picked = await pickVideoCodec(fmt, w, h, o.fps, bitrate); }
   if (!picked) throw new Error(`This browser cannot encode ${w}x${h} video. Try a lower quality.`);
 
   o.onProgress?.(0, 'Preparing audio');
   let mix: AudioBuffer | null = null;
-  if (o.audio) { await loadAudio(src, pool); mix = await mixOffline(p, pool, total); if (o.normalize) { const pk = peakOf(mix); if (pk > 0.001) { const g = 0.95 / pk; for (let c = 0; c < mix.numberOfChannels; c++) { const d = mix.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } } } }
+  if (o.audio) { await loadAudio(src, pool); mix = await mixOffline(p, pool, total, 48000, r0); if (o.normalize) { const pk = peakOf(mix); if (pk > 0.001) { const g = 0.95 / pk; for (let c = 0; c < mix.numberOfChannels; c++) { const d = mix.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } } } }
 
   const sr = 48000;
   const aacOk = mix && fmt === 'mp4' && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 2, bitrate: 192000 })).supported;
   const opusOk = mix && fmt === 'webm' && (await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: sr, numberOfChannels: 2, bitrate: 160000 })).supported;
   const withAudio = !!(mix && (aacOk || opusOk));
 
-  const mp4 = fmt === 'mp4' ? new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: w, height: h, frameRate: o.fps }, ...(withAudio ? { audio: { codec: 'aac' as const, numberOfChannels: 2, sampleRate: sr } } : {}), fastStart: 'in-memory' }) : null;
-  const webm = fmt === 'webm' ? new WebmMuxer({ target: new WebmTarget(), video: { codec: picked.mux === 'vp8' ? 'V_VP8' : 'V_VP9', width: w, height: h, frameRate: o.fps }, ...(withAudio ? { audio: { codec: 'A_OPUS' as const, numberOfChannels: 2, sampleRate: sr } } : {}) }) : null;
+  const mp4 = fmt === 'mp4' ? new Muxer({ target: new ArrayBufferTarget(), video: { codec: picked.mux === 'hevc' ? 'hevc' : picked.mux === 'av1' ? 'av1' : 'avc', width: w, height: h, frameRate: o.fps }, ...(withAudio ? { audio: { codec: 'aac' as const, numberOfChannels: 2, sampleRate: sr } } : {}), fastStart: 'in-memory' }) : null;
+  const webm = fmt === 'webm' ? new WebmMuxer({ target: new WebmTarget(), video: { codec: picked.mux === 'vp8' ? 'V_VP8' : picked.mux === 'av1' ? 'V_AV1' : 'V_VP9', width: w, height: h, frameRate: o.fps }, ...(withAudio ? { audio: { codec: 'A_OPUS' as const, numberOfChannels: 2, sampleRate: sr } } : {}) }) : null;
 
   let failure: Error | null = null;
   const venc = new VideoEncoder({
@@ -109,7 +114,7 @@ export async function exportProject(src: Project, pool: MediaPool, o: ExportOpts
   for (let i = 0; i < frames; i++) {
     if (o.signal?.aborted) { venc.close(); throw new DOMException('Export cancelled', 'AbortError'); }
     if (failure) throw failure;
-    const t = Math.min(i / o.fps, total - 1e-4);
+    const t = r0 + Math.min(i / o.fps, total - 1e-4);
     await prepareFrame(p, pool, t);
     renderFrame(ctx, p, pool, t);
     const frame = new VideoFrame(cv, { timestamp: Math.round((i * 1e6) / o.fps), duration: Math.round(1e6 / o.fps) });
