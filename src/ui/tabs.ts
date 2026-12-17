@@ -11,7 +11,8 @@ import { personMask } from '../ai/segment';
 import { seekVideo } from '../engine/media';
 import { LAYOUTS, applyLayout, duration, removeRanges, replaceClip, getClip } from '../model/ops';
 import { beatMontage, callToAction, countdown, introTitle, lowerThird, slideshow } from '../model/templates';
-import { setKeyframe, sourceTime, clipEnd } from '../model/time';
+import { setKeyframe, sourceTime, clipEnd, clipSourceLen, propAt } from '../model/time';
+import { globalMotion, matchPatch, readFrames, smoothPath } from '../engine/motion';
 import { ensurePitch } from '../engine/pitch';
 import { applyAfx, SPATIAL_LIST, type AudioFx, type Spatial } from '../engine/afx';
 import { mixOffline, loadAudio } from '../engine/audio';
@@ -109,6 +110,29 @@ function aiTab(): HTMLElement {
     const c = needClip(['video', 'audio']); set(0.2, 'Working');
     await store.pool.clean(c.mediaId!); store.commit(replaceClip(store.project, { ...c, denoise: true })); return 'Noise reduction is on for this clip.';
   });
+  const stabBtn = job('Stabilise selected video', [h('p', { class: 'hint' }, 'Smooths out camera shake by following the picture on your device. Zooms in about 10 percent to hide the edges. Run it again to redo it.')], async (set) => {
+    const c = needClip(['video']); const u = store.pool.files.get(c.mediaId!)?.url; if (!u) throw new Error('Video not found.');
+    const t0 = c.in, t1 = c.in + clipSourceLen(c), fps = 15;
+    const fr = await readFrames(u, t0, t1, fps, 96, (p) => set(p * 0.9, 'Following the picture'));
+    const steps = fr.slice(1).map((f, i) => globalMotion(fr[i], f, 8)), sm = smoothPath(steps, Math.round(fps * 0.6)), W = fr[0].w, H = fr[0].h;
+    set(0.95, 'Applying'); store.commit(replaceClip(store.project, { ...c, stab: { t0, fps, dx: [0, ...sm.dx].map((v) => v / W), dy: [0, ...sm.dy].map((v) => v / H) } }));
+    return 'Stabilised. Play it back to check; the clip is slightly zoomed in.';
+  });
+  const clearStab = h('button', { class: 'btn', onclick: () => { const c = store.clip; if (c?.stab) store.commit(replaceClip(store.project, { ...c, stab: undefined })); } }, 'Remove stabilisation');
+  const trackBtn = job('Make selected text or sticker follow an object', [h('p', { class: 'hint' }, 'Place the text or sticker on top of the object you want to follow, at the start, then press this. It tracks the video underneath and adds position keyframes.')], async (set) => {
+    const t = needClip(['text', 'sticker']), p = store.project;
+    const v = p.clips.filter((q) => q.kind === 'video' && t.start >= q.start - 1e-3 && t.start < clipEnd(q)).pop(); if (!v) throw new Error('There is no video under the start of this clip.');
+    const u = store.pool.files.get(v.mediaId!)?.url; if (!u) throw new Error('Video not found.');
+    const fps = 12, a = Math.max(t.start, v.start), b = Math.min(clipEnd(t), clipEnd(v)), s0 = sourceTime(v, a - v.start), s1 = sourceTime(v, b - v.start);
+    const fr = await readFrames(u, Math.min(s0, s1), Math.max(s0, s1), fps, 128, (q) => set(q * 0.9, 'Following the object'));
+    const W = fr[0].w, H = fr[0].h, size = Math.round(Math.min(W, H) * 0.18), local0 = a - t.start;
+    let x = W / 2 + (propAt(t, 'x', local0) * W) / 2, y = H / 2 + (propAt(t, 'y', local0) * H) / 2; const x0 = propAt(t, 'x', local0), y0 = propAt(t, 'y', local0), cx0 = x, cy0 = y;
+    let n = t; const pos: [number, number][] = [[x, y]];
+    for (let i = 1; i < fr.length; i++) { const m = matchPatch(fr[i - 1], Math.min(W - size, Math.max(size, x)), Math.min(H - size, Math.max(size, y)), size, fr[i], 8); x = m.x; y = m.y; pos.push([x, y]); }
+    const sp = Math.abs(s1 - s0) / Math.max(1, fr.length - 1);
+    pos.forEach(([px, py], i) => { const lt = local0 + (i * sp) / Math.max(0.05, Math.abs(v.speed)); if (lt <= t.dur) { n = setKeyframe(n, 'x', lt, x0 + ((px - cx0) / W) * 2); n = setKeyframe(n, 'y', lt, y0 + ((py - cy0) / H) * 2); } });
+    store.commit(replaceClip(store.project, n)); return `Tracked ${pos.length} points. Scrub to check; adjust any keyframe if it drifted.`;
+  });
   const minSil = h('input', { type: 'range', min: 0.2, max: 2, step: 0.05, value: 0.45 });
   const sil = job('Remove silences from selected clip', [lab('Shortest pause', minSil), h('p', { class: 'hint' }, 'Cuts out the quiet gaps and closes them up. Best for talking videos.')], async (set) => {
     const c = needClip(['video', 'audio']); if (c.speed !== 1 || c.reverse || c.speedCurve) throw new Error('Set speed back to normal first.');
@@ -147,7 +171,7 @@ function aiTab(): HTMLElement {
     const src = store.pool.files.get(c.mediaId!)!.blob; const out = await removeBackground(src, { progress: (_k: string, cur: number, total: number) => set(total ? cur / total : 0, 'Downloading and running the model'), output: { format: 'image/png' } });
     const clip = await store.addBlob(out, 'Cutout.png', 'overlay', c.start); store.commit(replaceClip(store.project, { ...getClip(store.project, clip.id)!, dur: c.dur })); return 'Cutout added on the overlay layer.';
   });
-  return h('div', { class: 'panel' }, h('h4', {}, 'Captions'), caps, srtRow, h('h4', {}, 'Video'), cutBtn, reframe, anyObj, h('h4', {}, 'Audio'), nr, sil, h('h4', {}, 'Beat sync'), bt, beatInfo, lab('Cut', every), montage);
+  return h('div', { class: 'panel' }, h('h4', {}, 'Captions'), caps, srtRow, h('h4', {}, 'Video'), cutBtn, stabBtn, clearStab, trackBtn, reframe, anyObj, h('h4', {}, 'Audio'), nr, sil, h('h4', {}, 'Beat sync'), bt, beatInfo, lab('Cut', every), montage);
 }
 const captionLines = (): Line[] => {
   const p = store.project, tt = p.tracks.find((t) => t.kind === 'text')!.id;

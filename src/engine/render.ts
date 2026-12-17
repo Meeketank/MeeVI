@@ -95,9 +95,11 @@ function drawSource(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project,
     const kk = Math.max(p.w / cw, p.h / ch);
     ctx.save(); ctx.filter = 'blur(40px) brightness(0.7)'; ctx.drawImage(src, cx, cy, cw, ch, p.w / 2 - (cw * kk) / 2, p.h / 2 - (ch * kk) / 2, cw * kk, ch * kk); ctx.restore();
   }
-  const sc = propAt(c, 'scale', local);
+  const sc = propAt(c, 'scale', local) * (c.stab ? 1.1 : 1);
+  let sdx = 0, sdy = 0;
+  if (c.stab) { const f = Math.max(0, Math.min(c.stab.dx.length - 1, (sourceTime(c, local) - c.stab.t0) * c.stab.fps)), i = Math.floor(f), j = Math.min(c.stab.dx.length - 1, i + 1), k = f - i; sdx = (c.stab.dx[i] + (c.stab.dx[j] - c.stab.dx[i]) * k) * p.w; sdy = (c.stab.dy[i] + (c.stab.dy[j] - c.stab.dy[i]) * k) * p.h; }
   ctx.save();
-  ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2, p.h / 2 + propAt(c, 'y', local) * p.h / 2);
+  ctx.translate(p.w / 2 + propAt(c, 'x', local) * p.w / 2 + sdx, p.h / 2 + propAt(c, 'y', local) * p.h / 2 + sdy);
   ctx.rotate((propAt(c, 'rotation', local) * Math.PI) / 180);
   ctx.scale(sc * (c.flipX ? -1 : 1), sc * (c.flipY ? -1 : 1));
   const dw = cw * k, dh = ch * k, path = c.shape === 'rect' ? null : shapePath(c.shape, -dw / 2, -dh / 2, dw, dh, c.radius);

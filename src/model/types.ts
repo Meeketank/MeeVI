@@ -56,6 +56,7 @@ export interface Clip {
   emoji?: string;
   draw?: Drawing;
   chroma?: { color: string; tol: number } | null;
+  stab?: { t0: number; fps: number; dx: number[]; dy: number[] }; // shake correction per source frame, as fractions of the frame
   cutout?: boolean;               // background removed (uses processed media)
   blend: Blend;
   shape: Shape; radius: number;   // radius 0..1 for rounded corners
