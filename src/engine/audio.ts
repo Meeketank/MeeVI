@@ -52,7 +52,7 @@ function gainCurve(c: Clip, track: boolean, from: number, len: number, duck?: { 
  * Schedule every audible clip into `ctx`. Timeline time `from` plays at ctx time `when`.
  * Returns a function that stops everything.
  */
-export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, from: number, when: number, to = Infinity): () => void {
+export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, from: number, when: number, to = Infinity, pace = 1): () => void {
   const nodes: AudioScheduledSourceNode[] = [];
   const anySolo = p.tracks.some((t) => t.solo), mutedTracks = new Set(p.tracks.filter((t) => t.muted || (anySolo && !t.solo)).map((t) => t.id));
   const musicTracks = new Set(p.tracks.filter((t) => t.kind === 'music').map((t) => t.id));
@@ -65,24 +65,24 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, 
     const local0 = Math.max(0, from - c.start), local1 = Math.min(c.dur, to - c.start), len = local1 - local0;
     if (len <= 0.001) continue;
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const rate = c.speedCurve?.length ? 1 : c.speed;
+    const rate = c.speedCurve?.length ? 1 : c.speed, wall = len / pace;
     const pos = c.reverse ? buf.duration - sourceTime(c, local0) : sourceTime(c, local0);
     if (c.speedCurve?.length) {
       const steps = Math.max(2, Math.min(512, Math.ceil(len * 20)));
       const curve = new Float32Array(steps);
       for (let i = 0; i < steps; i++) curve[i] = speedAt(c, (local0 + (i / (steps - 1)) * len) / c.dur);
-      src.playbackRate.setValueCurveAtTime(curve, Math.max(0, when + (c.start + local0 - from)), len);
-    } else src.playbackRate.value = rate;
+      src.playbackRate.setValueCurveAtTime(curve.map((v) => v * pace), Math.max(0, when + (c.start + local0 - from) / pace), wall);
+    } else src.playbackRate.value = rate * pace;
     const g = ctx.createGain();
-    g.gain.setValueCurveAtTime(gainCurve(c, mutedTracks.has(c.trackId), local0, len, musicTracks.has(c.trackId) ? duck : undefined), Math.max(0, when + (c.start + local0 - from)), len);
+    g.gain.setValueCurveAtTime(gainCurve(c, mutedTracks.has(c.trackId), local0, len, musicTracks.has(c.trackId) ? duck : undefined), Math.max(0, when + (c.start + local0 - from) / pace), wall);
     let tail: AudioNode = src;
     if (c.denoise) { const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 80; src.connect(hp); tail = hp; }
-    const at = Math.max(0, when + (c.start + local0 - from));
-    const keep = c.keepPitch && rate !== 1 && !c.speedCurve?.length ? -12 * Math.log2(rate) : 0;
-    tail = applyAfx(ctx, tail, keep ? { ...c.afx, pitch: (c.afx?.pitch ?? 0) + keep } : c.afx, at, local0, len);
+    const at = Math.max(0, when + (c.start + local0 - from) / pace);
+    const keep = (c.keepPitch && rate !== 1 && !c.speedCurve?.length ? -12 * Math.log2(rate) : 0) - (pace !== 1 ? 12 * Math.log2(pace) : 0);
+    tail = applyAfx(ctx, tail, keep ? { ...c.afx, pitch: (c.afx?.pitch ?? 0) + keep } : c.afx, at, local0, wall);
     tail.connect(g); g.connect(ctx.destination);
     src.start(at, Math.min(Math.max(0, pos), Math.max(0, buf.duration - 0.001)));
-    src.stop(at + len + 0.02);
+    src.stop(at + wall + 0.02);
     nodes.push(src);
   }
   return () => nodes.forEach((n) => { try { n.stop(); } catch { /* already stopped */ } });

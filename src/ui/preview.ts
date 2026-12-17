@@ -131,6 +131,7 @@ export function buildPreview(): HTMLElement {
     time,
     h('button', { class: 'tbtn', title: 'Save this frame as a picture', onclick: saveFrame }, icon('photo', 16)),
     h('select', { class: 'tsel', title: 'Guides', onchange: (e: Event) => { guides.className = `guides ${(e.target as HTMLSelectElement).value}`; } }, ...[['', 'No guides'], ['thirds', 'Rule of thirds'], ['grid', 'Grid'], ['safe', 'Safe margins'], ['center', 'Centre cross'], ['all', 'All guides']].map(([v, l]) => h('option', { value: v }, l))),
+    h('select', { class: 'tsel', title: 'Preview speed (export is unaffected)', onchange: (e: Event) => { const was = store.playing; if (was) store.pause(); store.rate = Number((e.target as HTMLSelectElement).value); if (was) void store.play(); } }, ...[0.25, 0.5, 1, 1.5, 2].map((v) => h('option', { value: String(v), selected: v === 1 }, `${v}x`))),
     h('button', { class: 'tbtn', title: 'Full screen preview', onclick: () => { void (stage.requestFullscreen?.() ?? Promise.resolve()); } }, '⛶'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e: Event) => { store.loop = (e.target as HTMLInputElement).checked; } }), 'Loop'));
   const update = () => { time.textContent = `${fmt(store.playhead)} / ${fmt(duration(store.project))}`; playBtn.textContent = store.playing ? '⏸' : '▶'; };

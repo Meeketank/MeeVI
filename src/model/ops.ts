@@ -346,3 +346,17 @@ export function rollEdit(p: Project, id: string, delta: number): Project {
   if (Math.abs(d) < 1e-6) return p;
   return replaceClip(replaceClip(p, { ...a, dur: a.dur + d }), { ...b, start: b.start + d, dur: b.dur - d, in: b.in + d * b.speed });
 }
+
+/** Slide edit: move a clip along the track; the clip before it grows or shrinks and the clip after it starts later or earlier. */
+export function slideEdit(p: Project, id: string, delta: number): Project {
+  const c = getClip(p, id); if (!c) return p;
+  const prev = p.clips.find((o) => o.trackId === c.trackId && o.id !== id && Math.abs(o.start + o.dur - c.start) < 0.06), next = p.clips.find((o) => o.trackId === c.trackId && o.id !== id && Math.abs(o.start - (c.start + c.dur)) < 0.06);
+  if (!prev && !next) return p;
+  const mp = prev && p.media.find((m) => m.id === prev.mediaId), room = (prev && mp && (prev.kind === 'video' || prev.kind === 'audio') ? (mp.dur - prev.in - prev.dur * prev.speed) / (prev.speed || 1) : Infinity);
+  const d = Math.max(prev ? -(prev.dur - 0.1) : -c.start, next ? -(next.in / (next.speed || 1)) : -Infinity, Math.min(next ? next.dur - 0.1 : Infinity, room, delta));
+  if (Math.abs(d) < 1e-6) return p;
+  let q = replaceClip(p, { ...c, start: c.start + d });
+  if (prev) q = replaceClip(q, { ...prev, dur: prev.dur + d });
+  if (next) q = replaceClip(q, { ...next, start: next.start + d, dur: next.dur - d, in: next.in + d * next.speed });
+  return q;
+}

@@ -19,7 +19,7 @@ export interface Stroke { pts: number[]; color: string; w: number; kind: 'pen' |
 export interface Drawing { strokes: Stroke[]; reveal?: number } // reveal: seconds to draw it on, 0 or absent shows it at once
 export interface Anim { type: string; dur: number }
 export interface Fx { id: string; type: string; amount: number }
-export interface Transition { type: string; dur: number }
+export interface Transition { type: string; dur: number; color?: string; soft?: number } // color: used by dip and flash types; soft: 0..1 eases the blend
 
 export interface TextStyle {
   text: string; font: string; size: number; color: string; bold: boolean; italic: boolean;

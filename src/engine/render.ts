@@ -307,7 +307,7 @@ export function clipAlpha(c: Clip, t: number): number {
   return Math.max(0, Math.min(1, a));
 }
 
-function transitionBlend(ctx: OffscreenCanvasRenderingContext2D, p: Project, type: string, from: CanvasImageSource | null, to: CanvasImageSource, pr: number, alpha: number) {
+function transitionBlend(ctx: OffscreenCanvasRenderingContext2D, p: Project, type: string, from: CanvasImageSource | null, to: CanvasImageSource, pr: number, alpha: number, color?: string) {
   const W = p.w, H = p.h, ty = type.toLowerCase();
   ctx.save(); ctx.globalAlpha = alpha;
   const draw = (img: CanvasImageSource, dx = 0, dy = 0, s = 1, a = 1) => { ctx.save(); ctx.globalAlpha = alpha * a; ctx.translate(W / 2 + dx, H / 2 + dy); ctx.scale(s, s); ctx.drawImage(img, -W / 2, -H / 2); ctx.restore(); };
@@ -338,8 +338,8 @@ function transitionBlend(ctx: OffscreenCanvasRenderingContext2D, p: Project, typ
     const src = pr < 0.5 && from ? from : to, lvl = Math.max(2, Math.round((1 - Math.abs(pr - 0.5) * 2) * 60));
     const sm = new OffscreenCanvas(Math.max(1, Math.floor(W / lvl)), Math.max(1, Math.floor(H / lvl))); sm.getContext('2d')!.drawImage(src, 0, 0, sm.width, sm.height);
     ctx.imageSmoothingEnabled = false; ctx.drawImage(sm, 0, 0, W, H);
-  } else if (ty === 'dip to black' || ty === 'dip to white' || ty === 'flash') {
-    const col = ty === 'dip to black' ? '#000' : '#fff';
+  } else if (ty === 'dip to black' || ty === 'dip to white' || ty === 'dip to colour' || ty === 'flash') {
+    const col = ty === 'dip to colour' ? color || '#7c3aed' : ty === 'dip to black' ? '#000' : color || '#fff';
     const src = pr < 0.5 && from ? from : to; draw(src);
     const a = ty === 'flash' ? 1 - Math.abs(pr - 0.5) * 2 : 1 - Math.abs(pr - 0.5) * 2; ctx.globalAlpha = alpha * a * (ty === 'flash' ? 0.9 : 1); ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
   } else if (ty === 'glitch') {
@@ -491,7 +491,7 @@ export function renderFrame(target: OffscreenCanvasRenderingContext2D | CanvasRe
       const prev = p.clips.filter((o) => o.trackId === c.trackId && o.id !== c.id && Math.abs(clipEnd(o) - c.start) < 0.06)[0];
       const to = new OffscreenCanvas(p.w, p.h); to.getContext('2d')!.drawImage(layer, 0, 0);
       const from = prev ? drawLayer(p, pool, prev, clipEnd(prev) - 1e-3, 'layer2') : null;
-      transitionBlend(ctx, p, tr.type, from, to, local / tr.dur, alpha);
+      transitionBlend(ctx, p, tr.type, from, to, tr.soft ? (() => { const x = local / tr.dur; return x + (x * x * (3 - 2 * x) - x) * tr.soft; })() : local / tr.dur, alpha, tr.color);
     } else place(ctx, p, c, layer, local, alpha);
   }
 }

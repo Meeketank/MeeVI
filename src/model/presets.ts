@@ -45,7 +45,7 @@ export const LOOKS: Record<string, Partial<Filter>> = {
   Magazine: { contrast: 1.2, saturation: 0.7, brightness: 1.03 },
 };
 
-export const TRANSITIONS = ['None', 'Fade', 'Dip to black', 'Dip to white', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Wipe left', 'Wipe right', 'Wipe up', 'Wipe down', 'Push left', 'Push right', 'Zoom in', 'Zoom out', 'Spin', 'Blur', 'Pixelate', 'Circle open', 'Flash', 'Glitch', 'Cross zoom', 'Whip pan', 'Flip', 'Cube', 'Page turn', 'Barn doors', 'Iris', 'Diagonal wipe', 'Clock wipe', 'Checkerboard', 'Blinds', 'Heart', 'Film burn', 'Light leak', 'Ripple', 'Shake', 'Luma fade', 'Mosaic', 'Radial blur'] as const;
+export const TRANSITIONS = ['None', 'Fade', 'Dip to black', 'Dip to white', 'Dip to colour', 'Slide left', 'Slide right', 'Slide up', 'Slide down', 'Wipe left', 'Wipe right', 'Wipe up', 'Wipe down', 'Push left', 'Push right', 'Zoom in', 'Zoom out', 'Spin', 'Blur', 'Pixelate', 'Circle open', 'Flash', 'Glitch', 'Cross zoom', 'Whip pan', 'Flip', 'Cube', 'Page turn', 'Barn doors', 'Iris', 'Diagonal wipe', 'Clock wipe', 'Checkerboard', 'Blinds', 'Heart', 'Film burn', 'Light leak', 'Ripple', 'Shake', 'Luma fade', 'Mosaic', 'Radial blur'] as const;
 
 export const TEXT_ANIMS = ['none', 'fade', 'pop', 'slide up', 'slide down', 'slide left', 'typewriter', 'bounce', 'zoom', 'blur in', 'letter by letter', 'word by word', 'line by line', 'wipe reveal', 'expand', 'rotate in', 'elastic', 'glitch', 'flip'] as const;
 

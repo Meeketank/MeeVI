@@ -18,6 +18,7 @@ class Store {
   multi = new Set<string>(); // extra clips picked with Shift or Ctrl click
   snapOn = true;
   playhead = 0;
+  rate = 1;                 // preview speed, 1 = normal
   playing = false;
   zoom = 80;                // pixels per second
   tab = 'media';
@@ -85,13 +86,13 @@ class Store {
     await loadAudio(this.project, this.pool);
     const ac = this.pool.ctx; if (ac.state === 'suspended') await ac.resume();
     await ensurePitch(ac);
-    this.stopAudio = scheduleMix(ac, this.project, this.pool, this.playhead, ac.currentTime + 0.05);
+    this.stopAudio = scheduleMix(ac, this.project, this.pool, this.playhead, ac.currentTime + 0.05, Infinity, this.rate);
     this.playing = true; this.t0 = performance.now(); this.p0 = this.playhead;
     this.syncVideos(true);
     const loop = () => {
       if (!this.playing) return;
       const total = duration(this.project);
-      this.playhead = this.p0 + (performance.now() - this.t0) / 1000;
+      this.playhead = this.p0 + ((performance.now() - this.t0) / 1000) * this.rate;
       if (this.playhead >= total) {
         if (this.loop) { this.pause(); this.playhead = 0; this.play(); return; }
         this.playhead = total; this.pause(); this.draw(); this.emit(); return;
@@ -115,7 +116,7 @@ class Store {
       if (!inside) { if (!v.paused) v.pause(); continue; }
       const want = (c.freeze ? c.in : c.in + (t - c.start) * (simple ? c.speed : 1));
       if (simple) {
-        v.playbackRate = Math.min(16, Math.max(0.0625, c.speed));
+        v.playbackRate = Math.min(16, Math.max(0.0625, c.speed * this.rate));
         if (v.paused || start || Math.abs(v.currentTime - want) > 0.3) { v.currentTime = want; if (v.paused) v.play().catch(() => undefined); }
       } else { if (!v.paused) v.pause(); if (!v.seeking) v.currentTime = sourceTime(c, t - c.start); }
     }

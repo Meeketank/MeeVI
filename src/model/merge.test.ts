@@ -98,3 +98,14 @@ describe('easing', () => {
   it('bezier endpoints and linear case', () => { expect(bezier(0.25, 0.25, 0.75, 0.75, 0.5)).toBeCloseTo(0.5, 2); expect(bezier(0.42, 0, 0.58, 1, 0)).toBe(0); expect(bezier(0.42, 0, 0.58, 1, 1)).toBeCloseTo(1, 3); });
   it('named eases start at 0 and end at 1', () => { for (const e of ['ease', 'in', 'out', 'inout', 'bounce', 'elastic', 'back'] as const) { expect(ease(e, 0)).toBeCloseTo(0, 2); expect(ease(e, 1)).toBeCloseTo(1, 2); } });
 });
+
+import { slideEdit } from './ops';
+describe('slide', () => {
+  it('moves a middle clip and keeps total length', () => {
+    let p = newProject('t', '16:9'); p = { ...p, media: [{ id: 'm', name: 'm', kind: 'video', dur: 30, w: 1, h: 1, hasAudio: false }] };
+    const tr = p.tracks.find((t) => t.kind === 'video')!.id;
+    const a = newClip(tr, 'video', 0, 4, { mediaId: 'm', in: 0 }), b = newClip(tr, 'video', 4, 4, { mediaId: 'm', in: 10 }), c = newClip(tr, 'video', 8, 4, { mediaId: 'm', in: 20 });
+    const q = slideEdit({ ...p, clips: [a, b, c] }, b.id, 1), g = (i: string) => q.clips.find((x) => x.id === i)!;
+    expect([g(a.id).dur, g(b.id).start, g(b.id).in, g(c.id).start, g(c.id).dur, g(c.id).in]).toEqual([5, 5, 10, 9, 3, 21]);
+  });
+});
