@@ -6,6 +6,7 @@ import { propAt, removeKeyframe, setKeyframe, clipEnd } from '../model/time';
 import type { AnimProp, Clip, Filter } from '../model/types';
 import { parseCube } from '../engine/lut';
 import { histogram, isGrade } from '../engine/grade';
+import { ease as easeFn } from '../model/time';
 import { pickFiles } from './dom';
 import { SPATIAL_LIST, VOICES, VOICE_ENHANCE, type AudioFx, type Spatial } from '../engine/afx';
 import { ANIMS_IN, ANIMS_LOOP, ANIMS_OUT, BLENDS, FONTS, FX_LIST, LOOKS, SHAPES, TEXT_ANIMS, TRANSITIONS } from '../model/presets';
@@ -46,6 +47,19 @@ function check(label: string, get: (c: Clip) => boolean, set: (c: Clip, v: boole
 const act = (t: string, f: () => void, cls = '', ic = '') => h('button', { class: `btn ${cls}`, onclick: f }, ic ? icon(ic, 14) : null, t);
 const section = (title: string, ...kids: (Node | null)[]) => h('details', { class: 'sec', open: true }, h('summary', {}, title), ...kids.filter(Boolean) as Node[]);
 
+const EASES: [string, string][] = [['linear', 'Linear'], ['ease', 'Smooth'], ['in', 'Ease in'], ['out', 'Ease out'], ['inout', 'Ease in and out'], ['back', 'Overshoot'], ['bounce', 'Bounce'], ['elastic', 'Elastic'], ['hold', 'Hold (step)'], ['bezier', 'Custom curve']];
+function easingSection(c: Clip) {
+  const n = Object.values(c.keyframes).reduce((a, l) => a + (l?.length ?? 0), 0); if (!n) return null;
+  const bz = (c.keyframes.x ?? Object.values(c.keyframes)[0])?.find((k) => k.bz)?.bz ?? [0.42, 0, 0.58, 1];
+  const apply = (ease: string, b = bz) => store.commit(replaceClip(store.project, { ...c, keyframes: Object.fromEntries(Object.entries(c.keyframes).map(([k, l]) => [k, l!.map((q) => ({ ...q, ease: ease as typeof q.ease, bz: ease === 'bezier' ? b : undefined }))])) }));
+  const cur = Object.values(c.keyframes)[0]?.[0]?.ease ?? 'ease';
+  const cv = h('canvas', { width: 160, height: 100, class: 'histo' }) as HTMLCanvasElement, g = cv.getContext('2d')!;
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, 160, 100); g.strokeStyle = '#3b82f6'; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= 60; i++) { const x = i / 60, y = easeFn(cur as 'ease', x, bz as [number, number, number, number]); g[i ? 'lineTo' : 'moveTo'](10 + x * 140, 90 - y * 80); } g.stroke();
+  const sel = h('select', { onchange: (e: Event) => apply((e.target as HTMLSelectElement).value) }, ...EASES.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
+  const num = (i: number) => h('input', { type: 'number', step: 0.05, min: i % 2 ? -1 : 0, max: i % 2 ? 2 : 1, value: bz[i], onchange: (e: Event) => { const nb = [...bz] as [number, number, number, number]; nb[i] = Number((e.target as HTMLInputElement).value); apply('bezier', nb); } });
+  return section('Keyframe easing (graph)', field('Curve for all keyframes', sel), cv, cur === 'bezier' ? h('div', { class: 'row2' }, num(0), num(1), num(2), num(3)) : null, h('p', { class: 'hint' }, 'Applies to every keyframe on this clip. Custom curve uses CSS cubic-bezier points.'));
+}
 function gradeSection(c: Clip) {
   const g = c.grade ?? {};
   const wheel = (label: string, k: 'lift' | 'gamma' | 'gain') => [0, 1, 2].map((i) => plain(`${label} ${'RGB'[i]}`, (x) => x.grade?.[k]?.[i] ?? 0, (x, v) => { const a = [...(x.grade?.[k] ?? [0, 0, 0])] as [number, number, number]; a[i] = v; return { ...x, grade: { ...x.grade, [k]: a } }; }, -1, 1, 0.01));
@@ -105,7 +119,7 @@ export function buildInspector(): HTMLElement {
     if (c.kind !== 'audio') kids.push(section('Position and size', anim('X', 'x', -1.5, 1.5, 0.005), anim('Y', 'y', -1.5, 1.5, 0.005), anim('Scale', 'scale', 0.05, 5, 0.01), anim('Rotate', 'rotation', -360, 360, 1, '°'), anim('Opacity', 'opacity', 0, 1, 0.01),
       h('div', { class: 'row2' }, check('Flip H', (x) => x.flipX, (x, v) => ({ ...x, flipX: v })), check('Flip V', (x) => x.flipY, (x, v) => ({ ...x, flipY: v })), visual ? check('Fill frame', (x) => x.fit === 'cover', (x, v) => ({ ...x, fit: v ? 'cover' : 'contain' })) : null),
       h('div', { class: 'row2' }, act('Center', () => { edit((x) => { const k = { ...x.keyframes }; delete k.x; delete k.y; return { ...x, x: 0, y: 0, keyframes: k }; }); done(); }), act('Reset', () => { edit((x) => ({ ...x, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, keyframes: {} })); done(); }))));
-    if (c.kind !== 'audio') kids.push(layerSection(c), animSection(c), fxSection(c));
+    if (c.kind !== 'audio') kids.push(layerSection(c), animSection(c), fxSection(c), easingSection(c));
     if (visual) {
       kids.push(section('Crop', plain('Left', (x) => x.crop.l, (x, v) => ({ ...x, crop: { ...x.crop, l: v } }), 0, 0.9, 0.01), plain('Right', (x) => x.crop.r, (x, v) => ({ ...x, crop: { ...x.crop, r: v } }), 0, 0.9, 0.01), plain('Top', (x) => x.crop.t, (x, v) => ({ ...x, crop: { ...x.crop, t: v } }), 0, 0.9, 0.01), plain('Bottom', (x) => x.crop.b, (x, v) => ({ ...x, crop: { ...x.crop, b: v } }), 0, 0.9, 0.01)));
       kids.push(filterSection(c), gradeSection(c), lutSection(c));
@@ -151,6 +165,8 @@ export function buildInspector(): HTMLElement {
     return section('Layer, blend and shape',
       select('Blend', BLENDS as unknown as [string, string][], c.blend, (x, v) => ({ ...x, blend: v as Clip['blend'] })),
       plain('Skew horizontal', (x) => x.skewX ?? 0, (x, v) => ({ ...x, skewX: v }), -1, 1, 0.01), plain('Skew vertical', (x) => x.skewY ?? 0, (x, v) => ({ ...x, skewY: v }), -1, 1, 0.01),
+      plain('Perspective tilt (up and down)', (x) => x.tiltX ?? 0, (x, v) => ({ ...x, tiltX: v }), -1, 1, 0.01), plain('Perspective tilt (left and right)', (x) => x.tiltY ?? 0, (x, v) => ({ ...x, tiltY: v }), -1, 1, 0.01),
+      ...(['top left', 'top right', 'bottom right', 'bottom left'] as const).flatMap((nm, ci) => ['x', 'y'].map((ax, ai) => plain(`Corner pin ${nm} ${ax}`, (x) => x.corners?.[ci * 2 + ai] ?? 0, (x, v) => { const k = [...(x.corners ?? [0, 0, 0, 0, 0, 0, 0, 0])]; k[ci * 2 + ai] = v; return { ...x, corners: k }; }, -0.5, 0.5, 0.005))),
       plain('Pivot X', (x) => x.anchorX ?? 0, (x, v) => ({ ...x, anchorX: v }), -1, 1, 0.01), plain('Pivot Y', (x) => x.anchorY ?? 0, (x, v) => ({ ...x, anchorY: v }), -1, 1, 0.01),
       select('Shape', SHAPES, c.shape, (x, v) => ({ ...x, shape: v })),
       c.shape === 'rounded' ? plain('Corner radius', (x) => x.radius, (x, v) => ({ ...x, radius: v }), 0, 0.5, 0.01) : null,

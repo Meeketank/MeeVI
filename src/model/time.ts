@@ -1,6 +1,27 @@
 import type { AnimProp, Clip, Keyframe, SpeedPoint } from './types';
 
-const ease = (e: Keyframe['ease'], p: number) => (e === 'ease' ? p * p * (3 - 2 * p) : p);
+/** Cubic-bezier easing like CSS: control points (x1,y1) and (x2,y2). */
+export function bezier(x1: number, y1: number, x2: number, y2: number, x: number): number {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  let t = x;
+  for (let i = 0; i < 8; i++) { const e = ((ax * t + bx) * t + cx) * t - x, d = (3 * ax * t + 2 * bx) * t + cx; if (Math.abs(e) < 1e-5 || Math.abs(d) < 1e-6) break; t -= e / d; }
+  t = Math.min(1, Math.max(0, t));
+  return ((ay * t + by) * t + cy) * t;
+}
+const bounceOut = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375; };
+export function ease(e: Keyframe['ease'], p: number, bz?: Keyframe['bz']): number {
+  switch (e) {
+    case 'ease': return p * p * (3 - 2 * p);
+    case 'in': return p * p * p;
+    case 'out': return 1 - (1 - p) ** 3;
+    case 'inout': return p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+    case 'bounce': return bounceOut(p);
+    case 'elastic': return p === 0 || p === 1 ? p : 2 ** (-10 * p) * Math.sin((p * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+    case 'back': return 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2;
+    case 'bezier': return bz ? bezier(bz[0], bz[1], bz[2], bz[3], p) : p;
+    default: return p;
+  }
+}
 
 export function interp(kfs: Keyframe[] | undefined, t: number, base: number): number {
   if (!kfs || !kfs.length) return base;
@@ -11,7 +32,7 @@ export function interp(kfs: Keyframe[] | undefined, t: number, base: number): nu
     const a = kfs[i], b = kfs[i + 1];
     if (t >= a.t && t <= b.t) {
       if (a.ease === 'hold') return a.v;
-      return a.v + (b.v - a.v) * ease(a.ease, (t - a.t) / (b.t - a.t || 1));
+      return a.v + (b.v - a.v) * ease(a.ease, (t - a.t) / (b.t - a.t || 1), a.bz);
     }
   }
   return base;

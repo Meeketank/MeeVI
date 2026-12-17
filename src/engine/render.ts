@@ -436,6 +436,23 @@ function applyFx(p: Project, c: Clip, layer: OffscreenCanvas, local: number): Of
   return cur;
 }
 
+/** Draw `img` (size w x h) into the four-corner quad q (8 numbers) using a triangle mesh. */
+function drawQuad(ctx: OffscreenCanvasRenderingContext2D, img: CanvasImageSource, w: number, h: number, q: number[], n = 10) {
+  const pt = (u: number, v: number) => [(1 - v) * ((1 - u) * q[0] + u * q[2]) + v * ((1 - u) * q[6] + u * q[4]), (1 - v) * ((1 - u) * q[1] + u * q[3]) + v * ((1 - u) * q[7] + u * q[5])];
+  const tri = (s: number[][], d: number[][]) => {
+    const [[x0, y0], [x1, y1], [x2, y2]] = s, [[u0, v0], [u1, v1], [u2, v2]] = d, den = x0 * (y1 - y2) + x1 * (y2 - y0) + x2 * (y0 - y1); if (!den) return;
+    const a = (u0 * (y1 - y2) + u1 * (y2 - y0) + u2 * (y0 - y1)) / den, b = (v0 * (y1 - y2) + v1 * (y2 - y0) + v2 * (y0 - y1)) / den, c = (u0 * (x2 - x1) + u1 * (x0 - x2) + u2 * (x1 - x0)) / den, dd = (v0 * (x2 - x1) + v1 * (x0 - x2) + v2 * (x1 - x0)) / den;
+    const e = (u0 * (x1 * y2 - x2 * y1) + u1 * (x2 * y0 - x0 * y2) + u2 * (x0 * y1 - x1 * y0)) / den, f = (v0 * (x1 * y2 - x2 * y1) + v1 * (x2 * y0 - x0 * y2) + v2 * (x0 * y1 - x1 * y0)) / den;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); ctx.lineTo(u2, v2); ctx.closePath(); ctx.clip(); ctx.transform(a, b, c, dd, e, f); ctx.drawImage(img, 0, 0); ctx.restore();
+  };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const s = [[i / n * w, j / n * h], [(i + 1) / n * w, j / n * h], [(i + 1) / n * w, (j + 1) / n * h], [i / n * w, (j + 1) / n * h]];
+    const d = [pt(i / n, j / n), pt((i + 1) / n, j / n), pt((i + 1) / n, (j + 1) / n), pt(i / n, (j + 1) / n)];
+    // expand each destination triangle slightly to hide seams
+    tri([s[0], s[1], s[2]], [d[0], d[1], d[2]]); tri([s[0], s[2], s[3]], [d[0], d[2], d[3]]);
+  }
+}
+
 /** Composite a layer with motion, blend mode and opacity. */
 function place(ctx: OffscreenCanvasRenderingContext2D, p: Project, c: Clip, layer: CanvasImageSource, local: number, alpha: number) {
   const m = animMods(c, local);
@@ -447,7 +464,14 @@ function place(ctx: OffscreenCanvasRenderingContext2D, p: Project, c: Clip, laye
   if (fl) ctx.filter = fl;
   ctx.translate(cx + m.dx * p.w, cy + m.dy * p.h); const ax = (c.anchorX ?? 0) * p.w / 2, ay = (c.anchorY ?? 0) * p.h / 2; ctx.translate(ax, ay); ctx.rotate((m.rot * Math.PI) / 180); ctx.transform(1, c.skewY ?? 0, m.sk + (c.skewX ?? 0), 1, 0, 0); ctx.scale(m.s * m.sx, m.s * m.sy); ctx.translate(-ax, -ay); ctx.translate(-cx, -cy);
   if (m.wx < 1 || m.wy < 1 || m.circ < 1) { ctx.beginPath(); if (m.circ < 1) ctx.arc(cx, cy, Math.hypot(p.w, p.h) / 2 * m.circ, 0, Math.PI * 2); else ctx.rect(0, 0, p.w * m.wx, p.h * m.wy); ctx.clip(); }
-  ctx.drawImage(layer, 0, 0);
+  if (c.corners?.some((v) => v) || c.tiltX || c.tiltY) {
+    const W = p.w, H = p.h, k = c.corners ?? [], tx = (c.tiltX ?? 0) * 0.3, ty = (c.tiltY ?? 0) * 0.3;
+    const q = [tx * W + (k[0] ?? 0) * W, ty * H + (k[1] ?? 0) * H, W - tx * W + (k[2] ?? 0) * W, -ty * H + (k[3] ?? 0) * H, W - tx * W + (k[4] ?? 0) * W, H + ty * H + (k[5] ?? 0) * H, tx * W + (k[6] ?? 0) * W, H - ty * H + (k[7] ?? 0) * H];
+    // positive tiltX narrows the top edge, positive tiltY narrows the left edge
+    q[0] = Math.max(0, tx) * W + (k[0] ?? 0) * W; q[2] = W - Math.max(0, tx) * W + (k[2] ?? 0) * W; q[4] = W + Math.min(0, tx) * W + (k[4] ?? 0) * W; q[6] = -Math.min(0, tx) * W + (k[6] ?? 0) * W;
+    q[1] = Math.max(0, ty) * H + (k[1] ?? 0) * H; q[7] = H - Math.max(0, ty) * H + (k[7] ?? 0) * H; q[3] = -Math.min(0, ty) * H + (k[3] ?? 0) * H; q[5] = H + Math.min(0, ty) * H + (k[5] ?? 0) * H;
+    drawQuad(ctx, layer, W, H, q);
+  } else ctx.drawImage(layer, 0, 0);
   ctx.restore();
 }
 

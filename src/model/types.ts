@@ -1,9 +1,9 @@
 export type TrackKind = 'video' | 'overlay' | 'sticker' | 'text' | 'music' | 'audio';
 export type ClipKind = 'video' | 'image' | 'audio' | 'text' | 'sticker';
-export type Ease = 'linear' | 'ease' | 'hold';
+export type Ease = 'linear' | 'ease' | 'hold' | 'in' | 'out' | 'inout' | 'bounce' | 'elastic' | 'back' | 'bezier';
 export type AnimProp = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'volume';
 
-export interface Keyframe { t: number; v: number; ease: Ease }
+export interface Keyframe { t: number; v: number; ease: Ease; bz?: [number, number, number, number] } // bz: cubic-bezier control points when ease is 'bezier'
 export interface SpeedPoint { t: number; v: number } // t 0..1 of the clip, v speed multiplier
 
 export interface Filter {
@@ -40,6 +40,8 @@ export interface Clip {
   freeze: boolean;                 // hold a single source frame
   x: number; y: number; scale: number; rotation: number; opacity: number; // x,y: -1..1 of canvas, 0 centre
   flipX: boolean; flipY: boolean;
+  tiltX?: number; tiltY?: number;    // perspective, -1..1
+  corners?: number[];                // corner pin: dx,dy for top-left, top-right, bottom-right, bottom-left, as fractions of the canvas
   skewX?: number; skewY?: number;   // shear, -1..1
   anchorX?: number; anchorY?: number; // rotation and scale pivot, -1..1 from the clip centre
   fit: 'contain' | 'cover';

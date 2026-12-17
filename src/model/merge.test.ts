@@ -92,3 +92,9 @@ describe('slip and roll', () => {
   it('slip moves the source window only', () => { const { p, a } = mk(); const q = slipClip(p, a.id, 1.5).clips.find((c) => c.id === a.id)!; expect([q.in, q.start, q.dur]).toEqual([3.5, 0, 4]); });
   it('roll keeps total length', () => { const { p, a, b } = mk(); const q = rollEdit(p, a.id, 1), qa = q.clips.find((c) => c.id === a.id)!, qb = q.clips.find((c) => c.id === b.id)!; expect([qa.dur, qb.start, qb.dur, qb.in]).toEqual([5, 5, 3, 7]); });
 });
+
+import { bezier, ease } from './time';
+describe('easing', () => {
+  it('bezier endpoints and linear case', () => { expect(bezier(0.25, 0.25, 0.75, 0.75, 0.5)).toBeCloseTo(0.5, 2); expect(bezier(0.42, 0, 0.58, 1, 0)).toBe(0); expect(bezier(0.42, 0, 0.58, 1, 1)).toBeCloseTo(1, 3); });
+  it('named eases start at 0 and end at 1', () => { for (const e of ['ease', 'in', 'out', 'inout', 'bounce', 'elastic', 'back'] as const) { expect(ease(e, 0)).toBeCloseTo(0, 2); expect(ease(e, 1)).toBeCloseTo(1, 2); } });
+});
