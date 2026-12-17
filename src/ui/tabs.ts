@@ -12,6 +12,7 @@ import { seekVideo } from '../engine/media';
 import { LAYOUTS, applyLayout, duration, removeRanges, replaceClip, getClip } from '../model/ops';
 import { beatMontage, callToAction, countdown, introTitle, lowerThird, slideshow } from '../model/templates';
 import { setKeyframe, sourceTime, clipEnd } from '../model/time';
+import { ensurePitch } from '../engine/pitch';
 import { applyAfx, SPATIAL_LIST, type AudioFx, type Spatial } from '../engine/afx';
 import { mixOffline, loadAudio } from '../engine/audio';
 import { renderFrame, prepareFrame } from '../engine/render';
@@ -72,7 +73,7 @@ function audioTab(): HTMLElement {
     set(0.4, 'Applying the effect'); const m = cvMode.value, rate = m === 'slowed' ? 0.85 : m === 'nightcore' ? 1.25 : 1, len = src.duration / rate;
     const ctx = new OfflineAudioContext(2, Math.ceil(len * src.sampleRate), src.sampleRate), node = ctx.createBufferSource(); node.buffer = src; node.playbackRate.value = rate;
     const fx: Partial<AudioFx> = { spatial: ['8d', '16d', 'pan'].includes(m) ? (m as Spatial) : 'off', bass: Number(cvBass.value) + (m === 'bass' ? 10 : 0), reverb: Math.max(Number(cvRev.value), m === 'slowed' ? 0.4 : 0) };
-    applyAfx(ctx, node, fx, 0, 0, len).connect(ctx.destination); node.start(); const out = await ctx.startRendering();
+    await ensurePitch(ctx); applyAfx(ctx, node, fx, 0, 0, len).connect(ctx.destination); node.start(); const out = await ctx.startRendering();
     download(toWav(out), `${f.name.replace(/\.[^.]+$/, '')}-${cvMode.value}.wav`); return 'Done. Your file was saved.';
   });
   const wavOut = job('Export timeline audio as .wav', [h('p', { class: 'hint' }, 'Mixes every audio clip with its effects and saves it. Handy for music and voice-over.')], async (set) => {

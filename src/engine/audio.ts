@@ -1,3 +1,4 @@
+import { ensurePitch } from './pitch';
 import type { Clip, Project } from '../model/types';
 import { clipEnd, propAt, sourceTime, speedAt } from '../model/time';
 import { applyAfx } from './afx';
@@ -77,7 +78,8 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, 
     let tail: AudioNode = src;
     if (c.denoise) { const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 80; src.connect(hp); tail = hp; }
     const at = Math.max(0, when + (c.start + local0 - from));
-    tail = applyAfx(ctx, tail, c.afx, at, local0, len);
+    const keep = c.keepPitch && rate !== 1 && !c.speedCurve?.length ? -12 * Math.log2(rate) : 0;
+    tail = applyAfx(ctx, tail, keep ? { ...c.afx, pitch: (c.afx?.pitch ?? 0) + keep } : c.afx, at, local0, len);
     tail.connect(g); g.connect(ctx.destination);
     src.start(at, Math.min(Math.max(0, pos), Math.max(0, buf.duration - 0.001)));
     src.stop(at + len + 0.02);
@@ -88,6 +90,7 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, pool: MediaPool, 
 
 export async function mixOffline(p: Project, pool: MediaPool, total: number, sampleRate = 48000): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(total * sampleRate)), sampleRate);
+  await ensurePitch(ctx);
   scheduleMix(ctx, p, pool, 0, 0, total);
   return ctx.startRendering();
 }

@@ -88,10 +88,10 @@ function lutSection(c: Clip) {
 
 function afxSection(c: Clip) {
   const set = (patch: Partial<AudioFx>) => store.commit(replaceClip(store.project, { ...c, afx: { ...c.afx, ...patch } }));
-  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp' | 'echo' | 'chorus' | 'flanger' | 'limit' | 'deess' | 'lowcut', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
+  const num = (label: string, k: 'bass' | 'mid' | 'treble' | 'reverb' | 'comp' | 'echo' | 'chorus' | 'flanger' | 'pitch' | 'limit' | 'deess' | 'lowcut', min: number, max: number, step: number, unit = '') => plain(label, (x) => x.afx?.[k] ?? 0, (x, v) => ({ ...x, afx: { ...x.afx, [k]: v } }), min, max, step, unit);
   const mode = h('select', { onchange: (e: Event) => set({ spatial: (e.target as HTMLSelectElement).value as Spatial }) }, ...SPATIAL_LIST.map(([v, l]) => h('option', { value: v, selected: v === (c.afx?.spatial ?? 'off') }, l)));
   return section('Audio effects', field('Spatial', mode), c.afx?.spatial && c.afx.spatial !== 'off' ? plain('Seconds per circle', (x) => x.afx?.period || 0, (x, v) => ({ ...x, afx: { ...x.afx, period: v } }), 0, 20, 0.5, 's') : null,
-    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), num('Echo', 'echo', 0, 1, 0.05), num('Chorus', 'chorus', 0, 1, 0.05), num('Flanger', 'flanger', 0, 1, 0.05), num('Limiter', 'limit', 0, 1, 0.05), num('De-esser', 'deess', 0, 1, 0.05), num('Cut low rumble', 'lowcut', 0, 1, 0.05), field('Voice style', h('select', { onchange: (e: Event) => set({ voice: (e.target as HTMLSelectElement).value as AudioFx['voice'] }) }, ...VOICES.map((v) => h('option', { value: v, selected: v === (c.afx?.voice ?? 'none') }, v)))), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
+    num('Bass', 'bass', -12, 18, 1, ' dB'), num('Voice clarity', 'mid', -9, 9, 1, ' dB'), num('Treble', 'treble', -12, 12, 1, ' dB'), num('Room reverb', 'reverb', 0, 0.8, 0.02), num('Even out loudness', 'comp', 0, 1, 0.05), num('Echo', 'echo', 0, 1, 0.05), num('Chorus', 'chorus', 0, 1, 0.05), num('Flanger', 'flanger', 0, 1, 0.05), num('Pitch', 'pitch', -12, 12, 1, ' semitones'), num('Limiter', 'limit', 0, 1, 0.05), num('De-esser', 'deess', 0, 1, 0.05), num('Cut low rumble', 'lowcut', 0, 1, 0.05), field('Voice style', h('select', { onchange: (e: Event) => set({ voice: (e.target as HTMLSelectElement).value as AudioFx['voice'] }) }, ...VOICES.map((v) => h('option', { value: v, selected: v === (c.afx?.voice ?? 'none') }, v)))), act('Enhance voice (one tap)', () => set(VOICE_ENHANCE), 'wide'),
     h('p', { class: 'hint' }, '8D and 16D need headphones. 0 seconds per circle uses the default speed. Plays in the preview and in the export.'));
 }
 
@@ -206,6 +206,7 @@ export function buildInspector(): HTMLElement {
   function editMask(id: string, patch: Partial<Clip['masks'][number]>) { edit((x) => ({ ...x, masks: x.masks.map((m) => (m.id === id ? { ...m, ...patch } : m)) })); }
 
   function speedSection(c: Clip) {
+    const keep = check('Keep voice pitch when speed changes', (x) => !!x.keepPitch, (x, v) => ({ ...x, keepPitch: v }));
     const presets: Record<string, [number, number][]> = {
       'Normal': [], 'Montage': [[0, 1], [0.3, 0.4], [0.7, 2.5], [1, 1]], 'Hero time': [[0, 1.5], [0.4, 0.25], [0.6, 0.25], [1, 1.5]], 'Bullet': [[0, 1], [0.35, 0.1], [0.65, 0.1], [1, 1]],
       'Jump cut': [[0, 0.5], [0.5, 3], [1, 0.5]], 'Flash in': [[0, 4], [0.3, 1], [1, 1]], 'Flash out': [[0, 1], [0.7, 1], [1, 4]], 'Ramp up': [[0, 0.3], [1, 3]], 'Ramp down': [[0, 3], [1, 0.3]],
@@ -235,7 +236,7 @@ export function buildInspector(): HTMLElement {
       const x = store.clip!; const src = x.speedCurve?.length ? 0 : 0; void src;
       store.commit(replaceClip(store.project, { ...x, speedCurve: pts.length ? pts.map(([t, v]) => ({ t, v })) : undefined, speed: 1 }));
     } }, n)));
-    return section('Speed', plain('Speed', (x) => x.speed, (x, v) => (x.speedCurve ? { ...x, speed: v } : setSpeed(store.project, x.id, v).clips.find((q) => q.id === x.id)!), 0.1, 8, 0.05, 'x'),
+    return section('Speed', keep, plain('Speed', (x) => x.speed, (x, v) => (x.speedCurve ? { ...x, speed: v } : setSpeed(store.project, x.id, v).clips.find((q) => q.id === x.id)!), 0.1, 8, 0.05, 'x'),
       h('div', { class: 'row2' }, check('Reverse', (x) => x.reverse, (x) => toggleReverse(store.project, x.id).clips.find((q) => q.id === x.id)!), act('Freeze frame (2s)', () => store.commit(freezeFrame(store.project, c.id, store.playhead, 2)))),
       h('p', { class: 'hint' }, 'Speed curve: pick a preset or click the graph to add and drag points. Line at the bottom quarter is normal speed.'), ch, canvas, curve.length ? act('Remove curve', () => store.commit(replaceClip(store.project, { ...c, speedCurve: undefined })), 'small') : null);
   }

@@ -35,6 +35,7 @@ export interface Clip {
   start: number; dur: number;      // timeline seconds
   in: number;                      // source in point (seconds)
   speed: number;                   // constant speed multiplier
+  keepPitch?: boolean;             // keep the voice pitch when speed changes
   speedCurve?: SpeedPoint[];       // overrides speed when present
   reverse: boolean;
   freeze: boolean;                 // hold a single source frame

@@ -1,3 +1,4 @@
+import { ensurePitch } from './engine/pitch';
 import { History } from './model/history';
 import { newProject, duration, getClip, addMediaClip, addMedia } from './model/ops';
 import type { Clip, MediaItem, Project } from './model/types';
@@ -83,6 +84,7 @@ class Store {
     if (this.playhead >= total - 0.02) this.playhead = 0;
     await loadAudio(this.project, this.pool);
     const ac = this.pool.ctx; if (ac.state === 'suspended') await ac.resume();
+    await ensurePitch(ac);
     this.stopAudio = scheduleMix(ac, this.project, this.pool, this.playhead, ac.currentTime + 0.05);
     this.playing = true; this.t0 = performance.now(); this.p0 = this.playhead;
     this.syncVideos(true);
