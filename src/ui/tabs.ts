@@ -9,6 +9,7 @@ import { detectBeats, findSilences, mono } from '../ai/analysis';
 import { speak, VOICES } from '../ai/tts';
 import { personMask } from '../ai/segment';
 import { seekVideo } from '../engine/media';
+import { PACKS, applyTheme } from '../model/themepacks';
 import { LAYOUTS, applyLayout, duration, removeRanges, replaceClip, getClip } from '../model/ops';
 import { beatMontage, callToAction, countdown, introTitle, lowerThird, slideshow } from '../model/templates';
 import { setKeyframe, sourceTime, clipEnd, clipSourceLen, propAt } from '../model/time';
@@ -185,7 +186,10 @@ function templatesTab(): HTMLElement {
   const per = h('input', { type: 'number', min: 1, max: 10, step: 0.5, value: 3 }), tr = sel([['Fade', 'Fade'], ['Slide left', 'Slide'], ['Zoom in', 'Zoom'], ['Wipe right', 'Wipe'], ['Blur', 'Blur']]);
   const ap = (f: () => void) => () => { try { f(); } catch (e) { store.say((e as Error).message); } };
   const card = (t: string, hint: string, kids: HTMLElement[], go: () => void, label = 'Add') => h('div', { class: 'card' }, h('h3', {}, t), h('p', { class: 'hint' }, hint), ...kids, h('button', { class: 'btn primary', onclick: ap(go) }, label));
+  const tt = h('input', { type: 'text', placeholder: 'Your own title (optional)' }), ts = h('input', { type: 'text', placeholder: 'Your own subtitle (optional)' });
+  const themes = h('div', { class: 'grid2' }, ...PACKS.map((t) => h('button', { class: 'tile', style: { background: `linear-gradient(135deg, ${t.bg}, ${t.accent}55)`, borderColor: t.accent, color: '#fff', minHeight: '64px' }, onclick: ap(() => store.commit(applyTheme(store.project, t, tt.value || t.title, tt.value ? ts.value : (ts.value || t.sub)))) }, h('b', {}, t.name), h('small', { style: { display: 'block', opacity: '0.8' } }, t.blurb))));
   return h('div', { class: 'panel' },
+    h('h4', {}, 'Ready-made themes'), h('p', { class: 'hint' }, 'One tap sets the background, colour look, title and floating illustrations. Everything stays editable.'), tt, ts, themes,
     card('Title card', 'Big animated title at the start.', [lab('Title', title), lab('Subtitle', sub)], () => store.commit(introTitle(store.project, title.value, sub.value))),
     card('Lower third', 'Name tag that slides in at the playhead.', [lab('Name', name), lab('Role', role)], () => store.commit(lowerThird(store.project, name.value, role.value, store.playhead))),
     card('Photo slideshow', 'Slow zoom on each photo, soft transitions, no gaps. Uses the clips on your main track.', [lab('Seconds each', per), lab('Transition', tr)], () => store.commit(slideshow(store.project, Number(per.value), tr.value)), 'Apply'),
