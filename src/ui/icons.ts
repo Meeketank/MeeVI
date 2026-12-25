@@ -17,6 +17,7 @@ const P: Record<string, string> = {
   redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  draw: '<path d="M3 21c3 0 4-2 5-4s2-3 4-1 3 0 5-3l-4-4c-3 2-3 3-5 4s-4 2-5 8z"/><path d="M14 6l4 4M16 4l4 4"/>',
   edit: '<path d="M12 20h9M16.500 3.500a2.100 2.100 0 013 3L7 19l-4 1 1-4z"/>',
   split: '<path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
