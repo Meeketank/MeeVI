@@ -9,6 +9,9 @@ import { detectBeats, findSilences, mono } from '../ai/analysis';
 import { speak, VOICES } from '../ai/tts';
 import { personMask } from '../ai/segment';
 import { seekVideo } from '../engine/media';
+import { findFillers, cutRanges } from '../ai/transcriptEdit';
+import type { Word } from '../ai/captions';
+import { PACKS, applyTheme } from '../model/themepacks';
 import { LAYOUTS, applyLayout, duration, removeRanges, replaceClip, getClip } from '../model/ops';
 import { beatMontage, callToAction, countdown, introTitle, lowerThird, slideshow } from '../model/templates';
 import { setKeyframe, sourceTime, clipEnd, clipSourceLen, propAt } from '../model/time';
@@ -102,6 +105,28 @@ function aiTab(): HTMLElement {
   const srtRow = h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { const lines = captionLines(); if (!lines.length) { store.say('Make captions first.'); return; } download(new Blob([formatSrt(lines)], { type: 'text/plain' }), `${store.project.name}.srt`); } }, 'Export .srt'),
     h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('.srt'); if (!f) return; const l = parseSrt(await f.text()); if (!l.length) { store.say('No subtitles found in that file.'); return; } store.commit(addCaptions(store.project, l, style.value)); } }, 'Import .srt'));
 
+  // edit by text: delete words from the transcript and the video is cut to match
+  const textBox = h('div', { class: 'transcript', style: { maxHeight: '240px', overflow: 'auto', lineHeight: '1.9', padding: '8px', border: '1px solid var(--line, #334155)', borderRadius: '8px', display: 'none' } });
+  const tInfo = h('div', { class: 'hint' });
+  let tw: Word[] = []; const gone = new Set<number>();
+  const paint = () => { textBox.replaceChildren(...tw.map((w, i) => h('span', { style: { cursor: 'pointer', padding: '1px 3px', borderRadius: '4px', marginRight: '2px', textDecoration: gone.has(i) ? 'line-through' : 'none', background: gone.has(i) ? 'rgba(239,68,68,.35)' : 'transparent', opacity: gone.has(i) ? '0.7' : '1' }, onclick: () => { gone.has(i) ? gone.delete(i) : gone.add(i); paint(); }, ondblclick: () => store.seek(w.start) }, w.text))); const r = cutRanges(tw, gone); tInfo.textContent = tw.length ? `${gone.size} words marked, ${r.reduce((a, x) => a + x.end - x.start, 0).toFixed(1)} s will be cut. Click a word to mark it, double click to jump to it.` : ''; };
+  const tr = job('Make transcript', [lab('Language', lang), h('p', { class: 'hint' }, 'Listens on your device and shows every word. Delete words you do not want and the video is cut to match.')], async (set) => {
+    if (duration(store.project) <= 0) throw new Error('Add a video or audio clip first.');
+    set(0.02, 'Preparing audio'); const audio = await speechAudio(store.project, store.pool);
+    tw = await transcribe(audio, lang.value, quality.value as 'standard' | 'best', (v, n) => set(v, n)); gone.clear();
+    if (!tw.length) throw new Error('No speech found.'); textBox.style.display = 'block'; paint(); return `Found ${tw.length} words.`;
+  });
+  const markFill = h('button', { class: 'btn', onclick: () => { findFillers(tw).forEach((i) => gone.add(i)); paint(); } }, 'Mark um and uh');
+  const clearMarks = h('button', { class: 'btn', onclick: () => { gone.clear(); paint(); } }, 'Clear marks');
+  const applyCut = h('button', { class: 'btn primary', onclick: () => {
+    try {
+      const rs = cutRanges(tw, gone); if (!rs.length) { store.say('Mark some words first.'); return; }
+      let p = store.project; const main = p.tracks.find((k) => k.kind === 'video')!.id;
+      for (const r of [...rs].sort((a, b) => b.start - a.start)) { const c = p.clips.find((q) => q.trackId === main && r.start >= q.start - 1e-6 && r.end <= clipEnd(q) + 1e-6); if (c) p = removeRanges(p, c.id, [r]); }
+      store.commit(p); tw = []; gone.clear(); textBox.style.display = 'none'; tInfo.textContent = 'Cut done. Make the transcript again to keep editing by text.';
+    } catch (e) { store.say((e as Error).message); }
+  } }, 'Cut marked words from the video');
+  const byText = h('div', { class: 'card' }, h('h3', {}, 'Edit by text'), tr, textBox, h('div', { class: 'row2' }, markFill, clearMarks), tInfo, applyCut, h('p', { class: 'hint' }, 'Cuts the main video track and closes the gaps. Music and extra layers keep their places, so check them after a big cut.'));
   const cutBtn = job('Cut out person from selected clip', [h('p', { class: 'hint' }, 'Removes the background behind a person in a video or photo. Works frame by frame, so long clips export slower. Select the clip first.')], async () => {
     const c = needClip(['video', 'image']); const on = !c.cutout;
     store.commit(replaceClip(store.project, { ...c, cutout: on })); return on ? 'Background removed. Put something behind it on a lower layer, or change the background colour in Project.' : 'Cutout turned off.';
@@ -171,7 +196,7 @@ function aiTab(): HTMLElement {
     const src = store.pool.files.get(c.mediaId!)!.blob; const out = await removeBackground(src, { progress: (_k: string, cur: number, total: number) => set(total ? cur / total : 0, 'Downloading and running the model'), output: { format: 'image/png' } });
     const clip = await store.addBlob(out, 'Cutout.png', 'overlay', c.start); store.commit(replaceClip(store.project, { ...getClip(store.project, clip.id)!, dur: c.dur })); return 'Cutout added on the overlay layer.';
   });
-  return h('div', { class: 'panel' }, h('h4', {}, 'Captions'), caps, srtRow, h('h4', {}, 'Video'), cutBtn, stabBtn, clearStab, trackBtn, reframe, anyObj, h('h4', {}, 'Audio'), nr, sil, h('h4', {}, 'Beat sync'), bt, beatInfo, lab('Cut', every), montage);
+  return h('div', { class: 'panel' }, h('h4', {}, 'Edit by text'), byText, h('h4', {}, 'Captions'), caps, srtRow, h('h4', {}, 'Video'), cutBtn, stabBtn, clearStab, trackBtn, reframe, anyObj, h('h4', {}, 'Audio'), nr, sil, h('h4', {}, 'Beat sync'), bt, beatInfo, lab('Cut', every), montage);
 }
 const captionLines = (): Line[] => {
   const p = store.project, tt = p.tracks.find((t) => t.kind === 'text')!.id;
@@ -185,7 +210,10 @@ function templatesTab(): HTMLElement {
   const per = h('input', { type: 'number', min: 1, max: 10, step: 0.5, value: 3 }), tr = sel([['Fade', 'Fade'], ['Slide left', 'Slide'], ['Zoom in', 'Zoom'], ['Wipe right', 'Wipe'], ['Blur', 'Blur']]);
   const ap = (f: () => void) => () => { try { f(); } catch (e) { store.say((e as Error).message); } };
   const card = (t: string, hint: string, kids: HTMLElement[], go: () => void, label = 'Add') => h('div', { class: 'card' }, h('h3', {}, t), h('p', { class: 'hint' }, hint), ...kids, h('button', { class: 'btn primary', onclick: ap(go) }, label));
+  const tt = h('input', { type: 'text', placeholder: 'Your own title (optional)' }), ts = h('input', { type: 'text', placeholder: 'Your own subtitle (optional)' });
+  const themes = h('div', { class: 'grid2' }, ...PACKS.map((t) => h('button', { class: 'tile', style: { background: `linear-gradient(135deg, ${t.bg}, ${t.accent}55)`, borderColor: t.accent, color: '#fff', minHeight: '64px' }, onclick: ap(() => store.commit(applyTheme(store.project, t, tt.value || t.title, tt.value ? ts.value : (ts.value || t.sub)))) }, h('b', {}, t.name), h('small', { style: { display: 'block', opacity: '0.8' } }, t.blurb))));
   return h('div', { class: 'panel' },
+    h('h4', {}, 'Ready-made themes'), h('p', { class: 'hint' }, 'One tap sets the background, colour look, title and floating illustrations. Everything stays editable.'), tt, ts, themes,
     card('Title card', 'Big animated title at the start.', [lab('Title', title), lab('Subtitle', sub)], () => store.commit(introTitle(store.project, title.value, sub.value))),
     card('Lower third', 'Name tag that slides in at the playhead.', [lab('Name', name), lab('Role', role)], () => store.commit(lowerThird(store.project, name.value, role.value, store.playhead))),
     card('Photo slideshow', 'Slow zoom on each photo, soft transitions, no gaps. Uses the clips on your main track.', [lab('Seconds each', per), lab('Transition', tr)], () => store.commit(slideshow(store.project, Number(per.value), tr.value)), 'Apply'),
