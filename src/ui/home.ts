@@ -5,6 +5,7 @@ import { deleteProject, importProjectFile, listProjects, openProject, saveProjec
 import { prepareFrame, renderFrame } from '../engine/render';
 import type { Project } from '../model/types';
 import { SIZE_GROUPS } from '../model/sizes';
+import { parseFilm, filmProject } from '../model/film';
 import { THEMES } from '../model/themes';
 import { MEE_APPS, THIS_APP } from '../apps';
 import { askSize } from './sizeDialog';
@@ -55,6 +56,7 @@ export async function showHome(splash = false) {
     const m = store.project.media.find((q) => q.w && q.h); if (m) store.commit(setAspect(store.project, m.w >= m.h * 1.2 ? '16:9' : m.h >= m.w * 1.2 ? '9:16' : '1:1'));
   };
   const open = async (p: Project) => { const miss = await openProject(p); enterEditor(); if (miss.length) store.say(`Some files are missing: ${miss.join(', ')}`); };
+  const openFilm = async () => { const [f] = await pickFiles('.json,.meeforms-film.json', false); if (!f) return; try { store.pool.files.clear(); store.setProject(filmProject(parseFilm(await f.text()))); enterEditor(); } catch (e) { store.say((e as Error).message); } };
   const openFile = async () => { const [f] = await pickFiles('.meeve', false); if (!f) return; try { await open(await importProjectFile(f)); } catch (e) { store.say((e as Error).message); } };
 
   const dims = (w: number, hh: number) => { const big = Math.max(w, hh), k = 40 / big; return h('i', { style: { width: `${Math.max(8, w * k)}px`, height: `${Math.max(8, hh * k)}px` } }); };
@@ -101,7 +103,7 @@ export async function showHome(splash = false) {
       h('section', {}, h('h3', {}, 'Start from a theme'), themes),
       h('section', {}, h('h3', {}, 'Choose a canvas size'), sizes),
       list.length ? h('section', { class: 'recents' }, h('h3', {}, 'Your past edits'), h('div', { class: 'recent-grid' }, ...list.map(card))) : h('section', {}, h('h3', {}, 'Your past edits'), h('p', { class: 'hint' }, 'Nothing yet. Edits save in this browser automatically, so they show up here next time.')),
-      h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meeve project file'),
+      h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meeve project file'), h('button', { class: 'btn', onclick: openFilm }, 'Make a film from MeeForms results'),
         cur.clips.length ? h('button', { class: 'btn primary', onclick: enterEditor }, 'Back to editing') : null),
       footer),
     h('div', { class: 'splash-logo' }, h('img', { src: '/icon.svg', alt: '', width: 96, height: 96 })));
