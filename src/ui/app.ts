@@ -8,6 +8,8 @@ import { baseTabs, type Tab } from './panels';
 import { extraTabs } from './tabs';
 import { openExport } from './exportDialog';
 import { openTeleprompter } from './teleprompter';
+import { kitFromHash } from '../model/kit';
+import { kitProject } from '../model/kitProject';
 import { ASPECTS, deleteClip, deleteClips, newProject, setAspect, splitClip, duplicateClip, pasteClip, setSize } from '../model/ops';
 import { askSize } from './sizeDialog';
 import { showHome } from './home';
@@ -112,5 +114,8 @@ export function mountApp(root: HTMLElement) {
   addEventListener('beforeunload', (e) => { if (store.project.clips.length) { e.preventDefault(); } });
 
   // start on the home screen; past edits are opened from there
-  if (!new URLSearchParams(location.search).has('nohome')) showHome(true);
+  // opened from MeeForms "Start a business": a promo project in the business colours instead of the home screen
+  const kit = kitFromHash(location.hash);
+  if (kit) { store.setProject(kitProject(kit)); store.tab = 'media'; store.emit(); history.replaceState(null, '', location.pathname + location.search); }
+  else if (!new URLSearchParams(location.search).has('nohome')) showHome(true);
 }
