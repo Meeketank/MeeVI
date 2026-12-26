@@ -1,4 +1,4 @@
-// MeeGroup sign-in: one Google account shared by every MeeApp (same Firebase project as MeeBI and MeeForms).
+// MeeBuilds sign-in: one Google account shared by every MeeBuilds Application (same Firebase project as MeeBI and MeeForms).
 // Optional: the editor works without it. Firebase only holds the account and the shared profile (users/{uid});
 // videos and projects never leave this device. Firebase's code loads only after someone has signed in or taps Sign in.
 // The Firebase web config is public by design; security comes from sign-in plus the Firestore rules.
@@ -13,7 +13,7 @@ export interface AuthUser { uid: string; email: string; name: string; picture: s
 export interface Profile { displayName?: string | null; email?: string | null; phone?: string | null; organization?: string | null; jobTitle?: string | null; banned?: boolean }
 export interface Account extends AuthUser { phone: string; organization: string; jobTitle: string }
 
-export const BANNED_MESSAGE = 'Your account has been banned from MeeGroup due to a violation.';
+export const BANNED_MESSAGE = 'Your account has been banned from MeeBuilds due to a violation.';
 /** Same test as MeeBI, MeeForms and MeeSite: banned flag, the name "banned", or an all-zero phone number. */
 export function isBannedProfile(p: Profile | null | undefined): boolean {
   if (!p) return false;
@@ -26,7 +26,7 @@ export const mergeAccount = (u: AuthUser, p: Profile | null): Account => ({ ...u
 
 const ERRORS: Record<string, string> = {
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
-  'auth/unauthorized-domain': 'This website address is not allowed for MeeGroup sign-in yet. It must be added in Firebase under Authentication, Settings, Authorized domains.',
+  'auth/unauthorized-domain': 'This website address is not allowed for MeeBuilds sign-in yet. It must be added in Firebase under Authentication, Settings, Authorized domains.',
   'auth/network-request-failed': "Couldn't reach Google. Check your connection and try again.",
   'auth/operation-not-allowed': 'Google sign-in is not turned on in Firebase yet.',
 };
@@ -53,7 +53,7 @@ export const getAccount = () => state;
 export const onAccount = (f: (s: AccountState) => void) => { subs.add(f); return () => subs.delete(f); };
 
 let watching = false, started = false, unwatch: (() => void) | null = null;
-/** Follows users/{uid} live, so a name or phone edited in another MeeApp shows here at once, and a ban made elsewhere takes effect here. */
+/** Follows users/{uid} live, so a name or phone edited in another MeeBuilds Application shows here at once, and a ban made elsewhere takes effect here. */
 async function follow(uid: string) {
   unwatch?.(); unwatch = null;
   try {

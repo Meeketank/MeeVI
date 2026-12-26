@@ -19,17 +19,17 @@ function profileDialog() {
     save.setAttribute('disabled', '');
     try {
       const shared = await saveProfile({ name: n.value, phone: p.value, organization: o.value, jobTitle: j.value });
-      note.className = 'pf-note ok'; note.textContent = shared ? 'Saved. Every MeeApp shows the same details.' : 'Saved on this device. MeeGroup could not be reached, so other apps will not show it yet.';
+      note.className = 'pf-note ok'; note.textContent = shared ? 'Saved. Every MeeBuilds Application shows the same details.' : 'Saved on this device. MeeBuilds could not be reached, so other apps will not show it yet.';
       save.textContent = 'Saved'; if (shared) setTimeout(() => closeModal(m), 900);
     } catch (e) { note.className = 'pf-note bad'; note.textContent = (e as Error).message; }
     save.removeAttribute('disabled');
   } }, 'Save');
   const m = modal(
     h('div', { class: 'pf-head' }, avatar(u, true), h('div', { class: 'pf-who' }, h('b', {}, u.name || u.email), h('small', {}, u.email)), h('button', { class: 'tbtn pf-x', 'aria-label': 'Close', onclick: () => { skipProfile(); closeModal(m); } }, '\u00d7')),
-    h('p', { class: 'hint' }, 'Shared with MeeBI, MeeForms, MeeSite and the other MeeApps. Change it here or there and it updates everywhere.'),
+    h('p', { class: 'hint' }, 'Shared with MeeBI, MeeForms, MeeSite and the other MeeBuilds Applications. Change it here or there and it updates everywhere.'),
     h('div', { class: 'pf-grid' }, nl, pl, ol, jl), note,
     h('div', { class: 'pf-actions' }, save, h('button', { class: 'btn', onclick: () => { closeModal(m); void signOutAccount(); } }, 'Sign out')),
-    h('div', { class: 'pf-danger' }, h('span', {}, 'Delete your MeeGroup account'), h('a', { href: 'https://meeforms.meeket.in', target: '_blank', rel: 'noopener' }, 'Open MeeForms to delete it')));
+    h('div', { class: 'pf-danger' }, h('span', {}, 'Delete your MeeBuilds account'), h('a', { href: 'https://meeforms.meeket.in', target: '_blank', rel: 'noopener' }, 'Open MeeForms to delete it')));
   m.querySelector('.dialog')!.classList.add('profile');
 }
 
@@ -41,22 +41,22 @@ function menu(anchor: HTMLElement) {
   const apps = MEE_APPS.map((a) => a.id === THIS_APP ? h('span', { class: 'am-app here' }, h('b', {}, a.name), h('small', {}, 'You are here'))
     : h('a', { class: `am-app ${a.live ? '' : 'soon'}`, href: a.url, target: '_blank', rel: 'noopener' }, h('b', {}, a.name), h('small', {}, a.live ? a.blurb : 'Coming soon')));
   const box = h('div', { class: 'acct-menu', role: 'menu' },
-    u ? h('div', { class: 'am-who has-av' }, avatar(u), h('span', { class: 'am-t' }, h('b', {}, u.name || u.email), h('small', {}, u.email))) : h('div', { class: 'am-who' }, h('b', {}, 'MeeGroup account'), h('small', {}, 'Optional. One sign-in for every MeeApp.')),
+    u ? h('div', { class: 'am-who has-av' }, avatar(u), h('span', { class: 'am-t' }, h('b', {}, u.name || u.email), h('small', {}, u.email))) : h('div', { class: 'am-who' }, h('b', {}, 'MeeBuilds account'), h('small', {}, 'Optional. One sign-in for every MeeBuilds Application.')),
     u ? h('div', { class: 'am-row' }, h('button', { class: 'btn small', onclick: () => { close(); profileDialog(); } }, 'Profile'), h('button', { class: 'btn small', onclick: () => { close(); void signOutAccount(); } }, 'Sign out'))
       : h('div', { class: 'am-row' }, h('button', { class: 'btn small primary', onclick: () => { close(); if (!window.open('/signin', '_blank')) location.href = '/signin'; } }, 'Sign in with Google')),
     h('h4', {}, 'Dark style'), h('div', { class: 'am-row' }, ...(['dark', 'midnight'] as const).map((d) => h('button', { class: `btn small ${theme.dark === d && !theme.light ? 'primary' : ''}`, onclick: () => { theme.setDark(d); close(); } }, d === 'dark' ? 'Dark' : 'Midnight'))),
-    h('h4', {}, 'MeeApps'), h('div', { class: 'am-apps' }, ...apps),
+    h('h4', {}, 'MeeBuilds Applications'), h('div', { class: 'am-apps' }, ...apps),
     h('div', { class: 'am-links' }, h('a', { href: '/privacy', target: '_blank' }, 'Privacy'), h('a', { href: '/terms', target: '_blank' }, 'Terms'), h('a', { href: '/about', target: '_blank' }, 'About')));
   document.body.append(box); addEventListener('pointerdown', away, true);
   const r = anchor.getBoundingClientRect(); box.style.top = `${r.bottom + 6}px`; box.style.right = `${Math.max(8, innerWidth - r.right)}px`;
 }
 
-/** The round button in the top bar: sign in, profile and the MeeApps list. */
+/** The round button in the top bar: sign in, profile and the MeeBuilds Applications list. */
 export function accountButton(): HTMLElement {
   const signIn = () => { if (!window.open('/signin', '_blank')) location.href = '/signin'; };
   // signed out: one tap goes straight to the Google sign-in page; the apps button opens the menu (apps, dark style)
   const b = h('button', { class: 'tbtn acct', title: 'Sign in', onclick: () => (getAccount().user ? menu(b) : signIn()) });
-  const apps = h('button', { class: 'tbtn apps', title: 'MeeApps and settings', 'aria-label': 'MeeApps and settings', 'aria-haspopup': 'menu', onclick: () => menu(apps) }, icon('layouts', 18));
+  const apps = h('button', { class: 'tbtn apps', title: 'MeeBuilds Applications and settings', 'aria-label': 'MeeBuilds Applications and settings', 'aria-haspopup': 'menu', onclick: () => menu(apps) }, icon('layouts', 18));
   const wrap = h('span', { class: 'acct-wrap' }, apps, b);
   const draw = () => {
     const s = getAccount();

@@ -95,11 +95,11 @@ export async function showHome(splash = false) {
   const footer = h('footer', { class: 'mee-foot', 'aria-label': 'Site' },
     h('div', { class: 'mf-top' },
       h('div', { class: 'mf-brand' }, h('img', { src: '/icon.svg', alt: '', width: 22, height: 22 }), 'MeeCut', h('p', {}, 'Free video editor and reels maker. Everything runs on your device. Developed by ', h('a', { href: 'https://linkedin.com/in/meeketank', target: '_blank', rel: 'noopener' }, 'Meeket Tank'), '.')),
-      h('nav', { class: 'mf-apps', 'aria-label': 'MeeApps' }, h('h4', {}, 'MeeApps'),
+      h('nav', { class: 'mf-apps', 'aria-label': 'MeeBuilds Applications' }, h('h4', {}, 'MeeBuilds Applications'),
         ...MEE_APPS.map((a) => a.id === THIS_APP
           ? h('span', { class: 'mf-app here', title: 'You are here' }, h('b', {}, a.name), h('small', {}, 'You are here'))
           : h('a', { class: `mf-app ${a.live ? '' : 'soon'}`, href: a.url, target: '_blank', rel: 'noopener', title: a.live ? a.blurb : `${a.blurb}. Not published yet.` }, h('b', {}, a.name, a.live ? ' ↗' : ''), h('small', {}, a.live ? a.blurb : 'Coming soon'))))),
-    h('p', { class: 'mf-copy' }, `© ${new Date().getFullYear()} Meeket Tank · MeeApps · `, h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'), ' · ', h('a', { href: '/about' }, 'About')));
+    h('p', { class: 'mf-copy' }, `© ${new Date().getFullYear()} Meeket Tank · MeeBuilds Applications · `, h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'), ' · ', h('a', { href: '/about' }, 'About')));
 
   root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'home-acct' }, themeButton(), accountButton()), h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
     h('div', { class: 'home-in' }, hero,
