@@ -9,11 +9,11 @@ const modal = (...kids: (Node | null)[]) => { const m = h('div', { class: 'modal
 
 function profileDialog() {
   const u = getAccount().user; if (!u) return;
-  const f = (label: string, v: string, type = 'text') => { const i = h('input', { type, value: v }); return [h('label', { class: 'field wide' }, h('span', {}, label), i), i] as const; };
+  const f = (label: string, v: string, type = 'text') => { const i = h('input', { type, value: v }); return [h('label', { class: 'field wide stack' }, h('span', {}, label), i), i] as const; };
   const [nl, n] = f('Name', u.name), [pl, p] = f('Phone', u.phone, 'tel'), [ol, o] = f('Organisation', u.organization), [jl, j] = f('Role', u.jobTitle);
   const note = h('p', { class: 'hint', role: 'status' });
   const m = modal(h('h2', {}, 'Your MeeGroup profile'), h('p', { class: 'hint' }, 'These details are shared with MeeBI, MeeForms, MeeSite and the other MeeApps. All of them are optional except your name.'),
-    h('label', { class: 'field wide' }, h('span', {}, 'Email'), h('input', { value: u.email, disabled: true })), nl, pl, ol, jl, note,
+    h('label', { class: 'field wide stack' }, h('span', {}, 'Email'), h('input', { value: u.email, disabled: true })), nl, pl, ol, jl, note,
     h('div', { class: 'row2' }, h('button', { class: 'btn primary', onclick: async () => {
       try { const shared = await saveProfile({ name: n.value, phone: p.value, organization: o.value, jobTitle: j.value }); if (shared) m.remove(); else note.textContent = 'Saved on this device. MeeGroup could not be reached, so other apps will not show it yet.'; }
       catch (e) { note.textContent = (e as Error).message; }

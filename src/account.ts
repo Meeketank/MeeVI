@@ -106,3 +106,6 @@ export async function saveProfile(d: { name: string; phone: string; organization
   set({ user: { ...u, name, phone: d.phone.trim(), organization: d.organization.trim(), jobTitle: d.jobTitle.trim() }, needsProfile: false, profileShared: shared });
   return shared;
 }
+
+/** For automated layout checks only (?debug): pretends someone is signed in, without Google or Firebase. */
+export function debugSignedIn(u: Account) { set({ status: 'signedIn', user: u, banned: false, needsProfile: false, profileShared: true }); }
