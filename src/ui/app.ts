@@ -1,4 +1,5 @@
 import { store } from '../state';
+import { theme } from './theme';
 import { accountButton } from './accountMenu';
 import { h, download, pickFiles } from './dom';
 import { icon } from './icons';
@@ -36,14 +37,10 @@ export function mountApp(root: HTMLElement) {
   };
   const undo = h('button', { class: 'tbtn', title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, icon('undo', 18));
   const redo = h('button', { class: 'tbtn', title: 'Redo (Ctrl+Shift+Z)', onclick: () => store.redo() }, icon('redo', 18));
-  // one tap flips light and dark; the button shows where a tap goes (sun in dark mode, moon in light mode)
-  let dark: 'dark' | 'midnight' = localStorage.getItem('meeve-theme') === 'midnight' ? 'midnight' : 'dark', light = localStorage.getItem('meeve-theme') === 'light';
-  const themeBtn = h('button', { class: 'tbtn', onclick: () => { light = !light; applyTheme(); } });
-  const applyTheme = () => {
-    const t = light ? 'light' : dark; document.documentElement.dataset.theme = t; localStorage.setItem('meeve-theme', t);
-    themeBtn.title = light ? 'Switch to dark mode' : 'Switch to light mode'; themeBtn.setAttribute('aria-label', themeBtn.title); themeBtn.replaceChildren(icon(light ? 'moon' : 'sun', 18));
-  };
-  applyTheme();
+  // one tap flips light and dark; the button shows where a tap goes (sun in dark and midnight, moon in light). Midnight is picked in the account menu.
+  const themeBtn = h('button', { class: 'tbtn', onclick: () => theme.toggle() });
+  theme.on(() => { themeBtn.title = theme.light ? 'Switch to dark mode' : 'Switch to light mode'; themeBtn.setAttribute('aria-label', themeBtn.title); themeBtn.replaceChildren(icon(theme.light ? 'moon' : 'sun', 18)); });
+  theme.apply();
 
   const projects = async () => {
     const list = await listProjects();

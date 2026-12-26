@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { theme } from './theme';
 import { MEE_APPS, THIS_APP } from '../apps';
 import { BANNED_MESSAGE, getAccount, onAccount, saveProfile, signOutAccount, skipProfile, startAccount } from '../account';
 
@@ -29,6 +30,7 @@ function menu(anchor: HTMLElement) {
     u ? h('div', { class: 'am-who' }, h('b', {}, u.name || u.email), h('small', {}, u.email)) : h('div', { class: 'am-who' }, h('b', {}, 'MeeGroup account'), h('small', {}, 'Optional. One sign-in for every MeeApp.')),
     u ? h('div', { class: 'am-row' }, h('button', { class: 'btn small', onclick: () => { close(); profileDialog(); } }, 'Profile'), h('button', { class: 'btn small', onclick: () => { close(); void signOutAccount(); } }, 'Sign out'))
       : h('div', { class: 'am-row' }, h('button', { class: 'btn small primary', onclick: () => { close(); if (!window.open('/signin', '_blank')) location.href = '/signin'; } }, 'Sign in with Google')),
+    h('h4', {}, 'Dark style'), h('div', { class: 'am-row' }, ...(['dark', 'midnight'] as const).map((d) => h('button', { class: `btn small ${theme.dark === d && !theme.light ? 'primary' : ''}`, onclick: () => { theme.setDark(d); close(); } }, d === 'dark' ? 'Dark' : 'Midnight'))),
     h('h4', {}, 'MeeApps'), h('div', { class: 'am-apps' }, ...apps),
     h('div', { class: 'am-links' }, h('a', { href: '/privacy', target: '_blank' }, 'Privacy'), h('a', { href: '/terms', target: '_blank' }, 'Terms'), h('a', { href: '/about', target: '_blank' }, 'About')));
   document.body.append(box); addEventListener('pointerdown', away, true);
