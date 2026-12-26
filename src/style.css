@@ -349,3 +349,17 @@ a.mf-app:hover{background:var(--bg2);border-color:var(--line)}
 .field.stack{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-bottom:8px}.field.stack input{width:100%;box-sizing:border-box}
 .acct-wrap{display:inline-flex;align-items:center;gap:4px}
 @media(max-width:340px){.top{gap:2px;padding-left:6px;padding-right:6px}.top .tbtn{min-width:30px;padding:0 5px}.top .acct,.top .apps{width:30px;min-width:30px}.logo img{width:26px;height:26px}.top .btn.primary{padding:0 10px}}
+
+/* account menu and profile dialog */
+.av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:inline-grid;place-items:center;font-weight:700;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}.av.big{width:52px;height:52px;font-size:20px}
+.am-who.has-av{flex-direction:row;align-items:center;gap:10px}.am-t{display:flex;flex-direction:column;min-width:0}.am-t b,.am-t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dialog.profile{width:min(520px,94vw)}
+.pf-head{display:flex;align-items:center;gap:14px}.pf-who{display:flex;flex-direction:column;min-width:0;flex:1}.pf-who b{font-size:17px}.pf-who small{color:var(--mute);overflow:hidden;text-overflow:ellipsis}.pf-x{font-size:22px;line-height:1}
+.pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:14px 0 6px}.pf-field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute)}.pf-field input{width:100%;box-sizing:border-box}
+.pf-note{min-height:1.3em;margin:8px 0 0;font-size:13px}.pf-note.ok{color:var(--ok)}.pf-note.bad{color:var(--danger)}
+.pf-actions{display:flex;gap:10px;margin-top:10px}.pf-danger{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--dim)}.pf-danger a{color:var(--danger)}
+@media(max-width:560px){.pf-grid{grid-template-columns:1fr}}
+@keyframes mc-fade{from{opacity:0}}@keyframes mc-rise{from{opacity:0;transform:translateY(10px) scale(.97)}}@keyframes mc-pop{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+.modal{animation:mc-fade .16s ease-out}.modal.out{opacity:0;transition:opacity .16s}.modal .dialog{animation:mc-rise .2s ease-out}.modal.out .dialog{transform:translateY(8px) scale(.98);transition:transform .16s}
+.acct-menu{animation:mc-pop .16s ease-out;transform-origin:top right}
+@media(prefers-reduced-motion:reduce){.modal,.modal .dialog,.acct-menu{animation:none}.modal.out,.modal.out .dialog{transition:none}}

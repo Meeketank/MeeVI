@@ -5,19 +5,32 @@ import { MEE_APPS, THIS_APP } from '../apps';
 import { BANNED_MESSAGE, getAccount, onAccount, saveProfile, signOutAccount, skipProfile, startAccount } from '../account';
 
 const initial = (n: string) => (n.trim()[0] ?? '?').toUpperCase();
-const modal = (...kids: (Node | null)[]) => { const m = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m) m.remove(); } }, h('div', { class: 'dialog' }, ...kids)); document.body.append(m); return m; };
+const closeModal = (m: HTMLElement) => { m.classList.add('out'); setTimeout(() => m.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160); };
+const modal = (...kids: (Node | null)[]) => { const m = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m) closeModal(m); } }, h('div', { class: 'dialog' }, ...kids)); document.body.append(m); return m; };
+
+const avatar = (u: { name: string; email: string; picture: string | null }, big = false) => h('span', { class: `av${big ? ' big' : ''}` }, u.picture ? h('img', { src: u.picture, alt: '', referrerPolicy: 'no-referrer' }) : initial(u.name || u.email));
 
 function profileDialog() {
   const u = getAccount().user; if (!u) return;
-  const f = (label: string, v: string, type = 'text') => { const i = h('input', { type, value: v }); return [h('label', { class: 'field wide stack' }, h('span', {}, label), i), i] as const; };
-  const [nl, n] = f('Name', u.name), [pl, p] = f('Phone', u.phone, 'tel'), [ol, o] = f('Organisation', u.organization), [jl, j] = f('Role', u.jobTitle);
-  const note = h('p', { class: 'hint', role: 'status' });
-  const m = modal(h('h2', {}, 'Your MeeGroup profile'), h('p', { class: 'hint' }, 'These details are shared with MeeBI, MeeForms, MeeSite and the other MeeApps. All of them are optional except your name.'),
-    h('label', { class: 'field wide stack' }, h('span', {}, 'Email'), h('input', { value: u.email, disabled: true })), nl, pl, ol, jl, note,
-    h('div', { class: 'row2' }, h('button', { class: 'btn primary', onclick: async () => {
-      try { const shared = await saveProfile({ name: n.value, phone: p.value, organization: o.value, jobTitle: j.value }); if (shared) m.remove(); else note.textContent = 'Saved on this device. MeeGroup could not be reached, so other apps will not show it yet.'; }
-      catch (e) { note.textContent = (e as Error).message; }
-    } }, 'Save'), h('button', { class: 'btn', onclick: () => { skipProfile(); m.remove(); } }, 'Close')));
+  const f = (label: string, v: string, type = 'text', auto = '') => { const i = h('input', { type, value: v, autocomplete: auto }); return [h('label', { class: 'pf-field' }, h('span', {}, label), i), i] as const; };
+  const [nl, n] = f('Name', u.name, 'text', 'name'), [pl, p] = f('Phone (optional)', u.phone, 'tel', 'tel'), [ol, o] = f('Organisation (optional)', u.organization, 'text', 'organization'), [jl, j] = f('Role (optional)', u.jobTitle, 'text', 'organization-title');
+  const note = h('p', { class: 'pf-note', role: 'status' });
+  const save = h('button', { class: 'btn primary', onclick: async () => {
+    save.setAttribute('disabled', '');
+    try {
+      const shared = await saveProfile({ name: n.value, phone: p.value, organization: o.value, jobTitle: j.value });
+      note.className = 'pf-note ok'; note.textContent = shared ? 'Saved. Every MeeApp shows the same details.' : 'Saved on this device. MeeGroup could not be reached, so other apps will not show it yet.';
+      save.textContent = 'Saved'; if (shared) setTimeout(() => closeModal(m), 900);
+    } catch (e) { note.className = 'pf-note bad'; note.textContent = (e as Error).message; }
+    save.removeAttribute('disabled');
+  } }, 'Save');
+  const m = modal(
+    h('div', { class: 'pf-head' }, avatar(u, true), h('div', { class: 'pf-who' }, h('b', {}, u.name || u.email), h('small', {}, u.email)), h('button', { class: 'tbtn pf-x', 'aria-label': 'Close', onclick: () => { skipProfile(); closeModal(m); } }, '\u00d7')),
+    h('p', { class: 'hint' }, 'Shared with MeeBI, MeeForms, MeeSite and the other MeeApps. Change it here or there and it updates everywhere.'),
+    h('div', { class: 'pf-grid' }, nl, pl, ol, jl), note,
+    h('div', { class: 'pf-actions' }, save, h('button', { class: 'btn', onclick: () => { closeModal(m); void signOutAccount(); } }, 'Sign out')),
+    h('div', { class: 'pf-danger' }, h('span', {}, 'Delete your MeeGroup account'), h('a', { href: 'https://meeforms.meeket.in', target: '_blank', rel: 'noopener' }, 'Open MeeForms to delete it')));
+  m.querySelector('.dialog')!.classList.add('profile');
 }
 
 function menu(anchor: HTMLElement) {
@@ -28,7 +41,7 @@ function menu(anchor: HTMLElement) {
   const apps = MEE_APPS.map((a) => a.id === THIS_APP ? h('span', { class: 'am-app here' }, h('b', {}, a.name), h('small', {}, 'You are here'))
     : h('a', { class: `am-app ${a.live ? '' : 'soon'}`, href: a.url, target: '_blank', rel: 'noopener' }, h('b', {}, a.name), h('small', {}, a.live ? a.blurb : 'Coming soon')));
   const box = h('div', { class: 'acct-menu', role: 'menu' },
-    u ? h('div', { class: 'am-who' }, h('b', {}, u.name || u.email), h('small', {}, u.email)) : h('div', { class: 'am-who' }, h('b', {}, 'MeeGroup account'), h('small', {}, 'Optional. One sign-in for every MeeApp.')),
+    u ? h('div', { class: 'am-who has-av' }, avatar(u), h('span', { class: 'am-t' }, h('b', {}, u.name || u.email), h('small', {}, u.email))) : h('div', { class: 'am-who' }, h('b', {}, 'MeeGroup account'), h('small', {}, 'Optional. One sign-in for every MeeApp.')),
     u ? h('div', { class: 'am-row' }, h('button', { class: 'btn small', onclick: () => { close(); profileDialog(); } }, 'Profile'), h('button', { class: 'btn small', onclick: () => { close(); void signOutAccount(); } }, 'Sign out'))
       : h('div', { class: 'am-row' }, h('button', { class: 'btn small primary', onclick: () => { close(); if (!window.open('/signin', '_blank')) location.href = '/signin'; } }, 'Sign in with Google')),
     h('h4', {}, 'Dark style'), h('div', { class: 'am-row' }, ...(['dark', 'midnight'] as const).map((d) => h('button', { class: `btn small ${theme.dark === d && !theme.light ? 'primary' : ''}`, onclick: () => { theme.setDark(d); close(); } }, d === 'dark' ? 'Dark' : 'Midnight'))),
