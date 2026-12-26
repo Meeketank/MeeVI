@@ -3,4 +3,4 @@ Allow: /
 Disallow: /models/
 Disallow: /vendor/
 
-Sitemap: https://meevi.meeket.in/sitemap.xml
+Sitemap: https://meecut.meeket.in/sitemap.xml

@@ -9,7 +9,7 @@ export const MEE_APPS: MeeApp[] = [
   { id: 'meebi', name: 'MeeBI', url: 'https://meebi.meeket.in', live: true, blurb: 'Spreadsheets and business intelligence' },
   { id: 'meeforms', name: 'MeeForms', url: 'https://meeforms.meeket.in', live: true, blurb: 'Forms, surveys and cards' },
   { id: 'meesite', name: 'MeeSite', url: 'https://meesite.meeket.in', live: true, blurb: 'Websites' },
-  { id: 'meecut', name: 'MeeCut', url: 'https://meevi.meeket.in', live: true, blurb: 'Video editor and reels maker' },
+  { id: 'meecut', name: 'MeeCut', url: 'https://meecut.meeket.in', live: true, blurb: 'Video editor and reels maker' },
   { id: 'meepdf', name: 'MeePDF', url: 'https://meepdf.meeket.in', live: false, blurb: 'PDF tools' }, // placeholder address until published
   { id: 'meebg', name: 'MeeBG', url: 'https://meebg.meeket.in', live: false, blurb: 'Background remover' }, // placeholder address until published
   { id: 'meedwell', name: 'MeeDwell', url: 'https://meedwell.meeket.in', live: false, blurb: 'Coming soon' },
