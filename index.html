@@ -16,7 +16,7 @@
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<script>try{var t=localStorage.getItem('meeve-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('meeve-theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}</script>
 <style>#boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#0b1220;transition:opacity .25s}html[data-theme=light] #boot{background:#f1f5f9}html[data-theme=midnight] #boot{background:#05070d}#boot.gone{opacity:0;pointer-events:none}#boot img{border-radius:24px;box-shadow:0 18px 60px rgba(0,0,0,.35)}</style>
 </head>
 <body>

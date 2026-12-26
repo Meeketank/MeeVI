@@ -3,8 +3,12 @@ import { icon } from './icons';
 // Light or dark, and which dark style (Dark or Midnight) the dark side uses. Stored under the old key so saved choices carry over.
 const KEY = 'meeve-theme';
 const saved = localStorage.getItem(KEY);
-let light = saved === 'light', dark: 'dark' | 'midnight' = saved === 'midnight' ? 'midnight' : 'dark';
+const mq = matchMedia('(prefers-color-scheme: light)');
+// No saved choice: follow the system, and keep following it until the person picks.
+let light = saved ? saved === 'light' : mq.matches, dark: 'dark' | 'midnight' = saved === 'midnight' ? 'midnight' : 'dark';
 const subs = new Set<() => void>();
+const paint = () => { document.documentElement.dataset.theme = light ? 'light' : dark; subs.forEach((f) => f()); };
+if (!saved) mq.addEventListener('change', (e) => { if (!localStorage.getItem(KEY)) { light = e.matches; paint(); } });
 const apply = () => { const t = light ? 'light' : dark; document.documentElement.dataset.theme = t; localStorage.setItem(KEY, t); subs.forEach((f) => f()); };
 export const theme = {
   get light() { return light; }, get dark() { return dark; },
