@@ -40,9 +40,14 @@ function menu(anchor: HTMLElement) {
 
 /** The round button in the top bar: sign in, profile and the MeeApps list. */
 export function accountButton(): HTMLElement {
-  const b = h('button', { class: 'tbtn acct', title: 'Account and MeeApps', 'aria-haspopup': 'menu', onclick: () => menu(b) });
+  const signIn = () => { if (!window.open('/signin', '_blank')) location.href = '/signin'; };
+  // signed out: one tap goes straight to the Google sign-in page; the apps button opens the menu (apps, dark style)
+  const b = h('button', { class: 'tbtn acct', title: 'Sign in', onclick: () => (getAccount().user ? menu(b) : signIn()) });
+  const apps = h('button', { class: 'tbtn apps', title: 'MeeApps and settings', 'aria-label': 'MeeApps and settings', 'aria-haspopup': 'menu', onclick: () => menu(apps) }, icon('layouts', 18));
+  const wrap = h('span', { class: 'acct-wrap' }, apps, b);
   const draw = () => {
     const s = getAccount();
+    b.title = s.user ? 'Account' : 'Sign in';
     if (s.user) { b.className = 'tbtn acct on'; b.replaceChildren(s.user.picture ? h('img', { src: s.user.picture, alt: '', referrerPolicy: 'no-referrer' }) : h('span', {}, initial(s.user.name || s.user.email))); }
     else { b.className = 'tbtn acct'; b.replaceChildren(icon('user', 18), h('span', { class: 'lbl' }, 'Sign in')); }
   };
@@ -53,5 +58,5 @@ export function accountButton(): HTMLElement {
     if (s.needsProfile && !asked) { asked = true; profileDialog(); }
   });
   draw(); startAccount();
-  return b;
+  return wrap;
 }

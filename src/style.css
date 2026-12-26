@@ -347,3 +347,5 @@ a.mf-app:hover{background:var(--bg2);border-color:var(--line)}
 .acct{white-space:nowrap;gap:6px}.acct svg{flex:none}
 @media(max-width:420px){.acct .lbl{display:none}.acct{padding:0;width:34px}}
 .field.stack{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-bottom:8px}.field.stack input{width:100%;box-sizing:border-box}
+.acct-wrap{display:inline-flex;align-items:center;gap:4px}
+@media(max-width:340px){.top{gap:2px;padding-left:6px;padding-right:6px}.top .tbtn{min-width:30px;padding:0 5px}.top .acct,.top .apps{width:30px;min-width:30px}.logo img{width:26px;height:26px}.top .btn.primary{padding:0 10px}}
