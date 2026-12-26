@@ -12,6 +12,6 @@ export const MEE_APPS: MeeApp[] = [
   { id: 'meecut', name: 'MeeCut', url: 'https://meecut.meeket.in', live: true, blurb: 'Video editor and reels maker' },
   { id: 'meepdf', name: 'MeePDF', url: 'https://meepdf.meeket.in', live: true, blurb: 'PDF tools' },
   { id: 'meebg', name: 'MeeBG', url: 'https://meebg.meeket.in', live: true, blurb: 'Background remover' },
-  { id: 'meedwell', name: 'MeeDwell', url: 'https://meedwell.meeket.in', live: false, blurb: 'Coming soon' },
+  { id: 'meedwell', name: 'MeeDwell', url: 'https://meedwell.meeket.in', live: true, blurb: 'Home design studio' },
 ];
 export const THIS_APP = 'meecut';
