@@ -10,8 +10,8 @@ export const MEE_APPS: MeeApp[] = [
   { id: 'meeforms', name: 'MeeForms', url: 'https://meeforms.meeket.in', live: true, blurb: 'Forms, surveys and cards' },
   { id: 'meesite', name: 'MeeSite', url: 'https://meesite.meeket.in', live: true, blurb: 'Websites' },
   { id: 'meecut', name: 'MeeCut', url: 'https://meecut.meeket.in', live: true, blurb: 'Video editor and reels maker' },
-  { id: 'meepdf', name: 'MeePDF', url: 'https://meepdf.meeket.in', live: false, blurb: 'PDF tools' }, // placeholder address until published
-  { id: 'meebg', name: 'MeeBG', url: 'https://meebg.meeket.in', live: false, blurb: 'Background remover' }, // placeholder address until published
+  { id: 'meepdf', name: 'MeePDF', url: 'https://meepdf.meeket.in', live: true, blurb: 'PDF tools' },
+  { id: 'meebg', name: 'MeeBG', url: 'https://meebg.meeket.in', live: true, blurb: 'Background remover' },
   { id: 'meedwell', name: 'MeeDwell', url: 'https://meedwell.meeket.in', live: false, blurb: 'Coming soon' },
 ];
 export const THIS_APP = 'meecut';
