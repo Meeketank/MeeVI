@@ -1,3 +1,4 @@
+import './handoff';
 import './style.css';
 import { mountApp } from './ui/app';
 const root = document.getElementById('app')!; root.replaceChildren(); // drop the crawlable intro once the editor loads
