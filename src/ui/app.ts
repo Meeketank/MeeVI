@@ -1,4 +1,5 @@
 import { store } from '../state';
+import { accountButton } from './accountMenu';
 import { h, download, pickFiles } from './dom';
 import { icon } from './icons';
 import { buildTimeline } from './timeline';
@@ -45,8 +46,8 @@ export function mountApp(root: HTMLElement) {
     const modal = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === modal) modal.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Projects'),
       h('div', { class: 'row2' },
         h('button', { class: 'btn primary', onclick: () => { store.setProject(newProject('Untitled', { w: store.project.w, h: store.project.h })); store.pool.files.clear(); modal.remove(); } }, 'New project'),
-        h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('.meeve'); if (!f) return; try { const p = await importProjectFile(f); await openProject(p); modal.remove(); } catch (e) { store.say((e as Error).message); } } }, 'Open .meeve file'),
-        h('button', { class: 'btn', onclick: async () => download(await exportProjectFile(store.project), `${store.project.name}.meeve`) }, 'Save project file')),
+        h('button', { class: 'btn', onclick: async () => { const [f] = await pickFiles('.meecut,.meevi,.meeve'); if (!f) return; try { const p = await importProjectFile(f); await openProject(p); modal.remove(); } catch (e) { store.say((e as Error).message); } } }, 'Open .meecut file'),
+        h('button', { class: 'btn', onclick: async () => download(await exportProjectFile(store.project), `${store.project.name}.meecut`) }, 'Save project file')),
       h('p', { class: 'hint' }, 'Drafts save to this browser automatically. The project file includes your media so you can open it on another device.'),
       ...(list.length ? list.map((p) => h('div', { class: 'proj' }, h('b', {}, p.name), h('small', {}, `${p.media.length} files, ${new Date(p.updated).toLocaleString()}`),
         h('button', { class: 'btn small', onclick: async () => { const miss = await openProject(p); modal.remove(); if (miss.length) store.say(`Missing files: ${miss.join(', ')}`); } }, 'Open'),
@@ -60,8 +61,8 @@ export function mountApp(root: HTMLElement) {
     const m = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m) m.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'keys' }, ...rows.flatMap(([k, d]) => [h('kbd', {}, k), h('span', {}, d)])), h('button', { class: 'btn', onclick: () => m.remove() }, 'Close')));
     document.body.append(m);
   };
-  const top = h('header', { class: 'top' }, h('button', { class: 'logo', title: 'Home', onclick: () => showHome() }, h('img', { src: '/icon.svg', alt: '', width: 30, height: 30 }), 'MeeVE'), name, aspect, undo, redo, status,
-    h('span', { class: 'sp' }), h('button', { class: 'btn', title: 'Scrolling script with camera recording', onclick: openTeleprompter }, 'Teleprompter'), h('button', { class: 'tbtn', title: 'Keyboard shortcuts', onclick: shortcuts }, '?'), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'));
+  const top = h('header', { class: 'top' }, h('button', { class: 'logo', title: 'Home', onclick: () => showHome() }, h('img', { src: '/icon.svg', alt: '', width: 30, height: 30 }), 'MeeCut'), name, aspect, undo, redo, status,
+    h('span', { class: 'sp' }), h('button', { class: 'btn', title: 'Scrolling script with camera recording', onclick: openTeleprompter }, 'Teleprompter'), h('button', { class: 'tbtn', title: 'Keyboard shortcuts', onclick: shortcuts }, '?'), themeBtn, h('button', { class: 'btn', onclick: projects }, 'Projects'), h('button', { class: 'btn primary', onclick: openExport }, 'Export'), accountButton());
 
   const tabBar = h('nav', { class: 'tabs' }), panel = h('div', { class: 'left' });
   const drawTabs = () => {

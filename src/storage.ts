@@ -39,18 +39,18 @@ export function startAutosave(onSaved: () => void) {
   store.persistMedia = (id) => { const f = store.pool.files.get(id); if (f) putMedia(id, f.blob).catch(() => store.say('Not enough browser storage to keep this file for next time.')); };
 }
 
-/** .meeve file: 4-byte header length, JSON header, then raw media blobs. */
+/** .meecut file: 4-byte header length, JSON header, then raw media blobs. */
 export async function exportProjectFile(p: Project): Promise<Blob> {
   const parts: Blob[] = [], sizes: Record<string, number> = {};
   for (const m of p.media) { const f = store.pool.files.get(m.id); if (f) { parts.push(f.blob); sizes[m.id] = f.blob.size; } }
-  const head = new TextEncoder().encode(JSON.stringify({ magic: 'MEEVE1', project: p, sizes, types: Object.fromEntries(p.media.map((m) => [m.id, store.pool.files.get(m.id)?.blob.type ?? ''])) }));
+  const head = new TextEncoder().encode(JSON.stringify({ magic: 'MEECUT1', project: p, sizes, types: Object.fromEntries(p.media.map((m) => [m.id, store.pool.files.get(m.id)?.blob.type ?? ''])) }));
   const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
-  return new Blob([len, head, ...parts], { type: 'application/x-meeve' });
+  return new Blob([len, head, ...parts], { type: 'application/x-meecut' });
 }
 export async function importProjectFile(file: Blob): Promise<Project> {
   const buf = await file.arrayBuffer(); const n = new DataView(buf).getUint32(0);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { magic: string; project: Project; sizes: Record<string, number>; types: Record<string, string> };
-  if (head.magic !== 'MEEVE1') throw new Error('This is not a MeeVE project file.');
+  if (!['MEECUT1', 'MEEVE1'].includes(head.magic)) throw new Error('This is not a MeeCut project file.');
   let off = 4 + n;
   for (const m of head.project.media) {
     const size = head.sizes[m.id]; if (size === undefined) continue;

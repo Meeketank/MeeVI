@@ -1,4 +1,4 @@
-# MeeVE
+# MeeCut
 
 Free video editor and reels maker that runs entirely in the browser. No sign-in, no watermark, no uploads.
 
@@ -9,7 +9,7 @@ Free video editor and reels maker that runs entirely in the browser. No sign-in,
 - Layouts: split screen, grids, picture in picture
 - Filters and looks, blur and mosaic boxes, green screen
 - Export MP4 or WebM up to 4K with WebCodecs, audio mixed offline
-- Auto-save drafts in the browser, `.meeve` project files with media included
+- Auto-save drafts in the browser, `.meecut` project files with media included
 
 ## Develop
 

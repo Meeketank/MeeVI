@@ -8,6 +8,7 @@ import { SIZE_GROUPS } from '../model/sizes';
 import { parseFilm, filmProject } from '../model/film';
 import { THEMES } from '../model/themes';
 import { MEE_APPS, THIS_APP } from '../apps';
+import { accountButton } from './accountMenu';
 import { askSize } from './sizeDialog';
 
 let root: HTMLElement | null = null;
@@ -57,7 +58,7 @@ export async function showHome(splash = false) {
   };
   const open = async (p: Project) => { const miss = await openProject(p); enterEditor(); if (miss.length) store.say(`Some files are missing: ${miss.join(', ')}`); };
   const openFilm = async () => { const [f] = await pickFiles('.json,.meeforms-film.json', false); if (!f) return; try { store.pool.files.clear(); store.setProject(filmProject(parseFilm(await f.text()))); enterEditor(); } catch (e) { store.say((e as Error).message); } };
-  const openFile = async () => { const [f] = await pickFiles('.meeve', false); if (!f) return; try { await open(await importProjectFile(f)); } catch (e) { store.say((e as Error).message); } };
+  const openFile = async () => { const [f] = await pickFiles('.meecut,.meevi,.meeve', false); if (!f) return; try { await open(await importProjectFile(f)); } catch (e) { store.say((e as Error).message); } };
 
   const dims = (w: number, hh: number) => { const big = Math.max(w, hh), k = 40 / big; return h('i', { style: { width: `${Math.max(8, w * k)}px`, height: `${Math.max(8, hh * k)}px` } }); };
   const sizeTile = (pr: { id: string; label: string; note: string; w: number; h: number }) => h('button', { class: 'size', title: `${pr.w} x ${pr.h} px`, onclick: () => startNew({ w: pr.w, h: pr.h }) }, h('div', { class: 'sz-box' }, dims(pr.w, pr.h)), h('b', {}, pr.label), h('small', {}, `${pr.note ? `${pr.note}  ·  ` : ''}${pr.w} x ${pr.h}`));
@@ -83,27 +84,27 @@ export async function showHome(splash = false) {
   };
 
   const hero = h('div', { class: 'hero' },
-    h('img', { class: 'big-logo', src: '/icon.svg', alt: '', width: 84, height: 84 }), h('h1', {}, 'MeeVE'), h('p', { class: 'tag' }, 'Free video editor and reels maker. No watermark, no sign-in, everything stays on your device.'),
+    h('img', { class: 'big-logo', src: '/icon.svg', alt: '', width: 84, height: 84 }), h('h1', {}, 'MeeCut'), h('p', { class: 'tag' }, 'Free video editor and reels maker. No watermark, no sign-in needed, everything stays on your device.'),
     h('div', { class: 'cta' }, h('button', { class: 'btn primary xl', onclick: () => startNew('9:16') }, '＋ New project'), h('button', { class: 'btn xl', onclick: fromVideos }, 'Start with my videos'),
       list[0] ? h('button', { class: 'btn xl', onclick: () => open(list[0]) }, `Continue: ${list[0].name}`) : null));
 
 
   const footer = h('footer', { class: 'mee-foot', 'aria-label': 'Site' },
     h('div', { class: 'mf-top' },
-      h('div', { class: 'mf-brand' }, h('img', { src: '/icon.svg', alt: '', width: 22, height: 22 }), 'MeeVE', h('p', {}, 'Free video editor and reels maker. Everything runs on your device. Developed by ', h('a', { href: 'https://linkedin.com/in/meeketank', target: '_blank', rel: 'noopener' }, 'Meeket Tank'), '.')),
+      h('div', { class: 'mf-brand' }, h('img', { src: '/icon.svg', alt: '', width: 22, height: 22 }), 'MeeCut', h('p', {}, 'Free video editor and reels maker. Everything runs on your device. Developed by ', h('a', { href: 'https://linkedin.com/in/meeketank', target: '_blank', rel: 'noopener' }, 'Meeket Tank'), '.')),
       h('nav', { class: 'mf-apps', 'aria-label': 'MeeApps' }, h('h4', {}, 'MeeApps'),
         ...MEE_APPS.map((a) => a.id === THIS_APP
           ? h('span', { class: 'mf-app here', title: 'You are here' }, h('b', {}, a.name), h('small', {}, 'You are here'))
           : h('a', { class: `mf-app ${a.live ? '' : 'soon'}`, href: a.url, target: '_blank', rel: 'noopener', title: a.live ? a.blurb : `${a.blurb}. Not published yet.` }, h('b', {}, a.name, a.live ? ' ↗' : ''), h('small', {}, a.live ? a.blurb : 'Coming soon'))))),
-    h('p', { class: 'mf-copy' }, `© ${new Date().getFullYear()} Meeket Tank · MeeApps`));
+    h('p', { class: 'mf-copy' }, `© ${new Date().getFullYear()} Meeket Tank · MeeApps · `, h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'), ' · ', h('a', { href: '/about' }, 'About')));
 
-  root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
+  root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'home-acct' }, accountButton()), h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
     h('div', { class: 'home-in' }, hero,
       h('section', {}, h('h3', {}, 'Start with a tool'), h('div', { class: 'quick-grid' }, ...quick)),
       h('section', {}, h('h3', {}, 'Start from a theme'), themes),
       h('section', {}, h('h3', {}, 'Choose a canvas size'), sizes),
       list.length ? h('section', { class: 'recents' }, h('h3', {}, 'Your past edits'), h('div', { class: 'recent-grid' }, ...list.map(card))) : h('section', {}, h('h3', {}, 'Your past edits'), h('p', { class: 'hint' }, 'Nothing yet. Edits save in this browser automatically, so they show up here next time.')),
-      h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meeve project file'), h('button', { class: 'btn', onclick: openFilm }, 'Make a film from MeeForms results'),
+      h('section', { class: 'row-links' }, h('button', { class: 'btn', onclick: openFile }, 'Open a .meecut project file'), h('button', { class: 'btn', onclick: openFilm }, 'Make a film from MeeForms results'),
         cur.clips.length ? h('button', { class: 'btn primary', onclick: enterEditor }, 'Back to editing') : null),
       footer),
     h('div', { class: 'splash-logo' }, h('img', { src: '/icon.svg', alt: '', width: 96, height: 96 })));

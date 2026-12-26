@@ -74,9 +74,9 @@ describe('canvas sizes and themes', () => {
 
 import { MEE_APPS, THIS_APP } from '../apps';
 describe('MeeApps list', () => {
-  it('has the six apps, unique ids and https addresses, and includes this app', () => {
-    expect(MEE_APPS.map((a) => a.id)).toEqual(['meebi', 'meeforms', 'meesite', 'meeve', 'meepdf', 'meebg']);
-    expect(new Set(MEE_APPS.map((a) => a.url)).size).toBe(6); expect(MEE_APPS.every((a) => a.url.startsWith('https://'))).toBe(true);
+  it('has the seven apps, unique ids and https addresses, and includes this app', () => {
+    expect(MEE_APPS.map((a) => a.id)).toEqual(['meebi', 'meeforms', 'meesite', 'meecut', 'meepdf', 'meebg', 'meedwell']);
+    expect(new Set(MEE_APPS.map((a) => a.url)).size).toBe(7); expect(MEE_APPS.every((a) => a.url.startsWith('https://'))).toBe(true);
     expect(MEE_APPS.some((a) => a.id === THIS_APP)).toBe(true);
   });
 });

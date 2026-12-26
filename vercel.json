@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!signin).*)",
       "headers": [
         {
           "key": "Cross-Origin-Opener-Policy",
@@ -12,6 +12,15 @@
         {
           "key": "Cross-Origin-Embedder-Policy",
           "value": "credentialless"
+        }
+      ]
+    },
+    {
+      "source": "/signin",
+      "headers": [
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "unsafe-none"
         }
       ]
     },

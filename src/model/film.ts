@@ -16,7 +16,7 @@ export function parseFilm(text: string): Film {
   let j: Record<string, unknown>;
   try { j = JSON.parse(text); } catch { throw new Error('That file is not a results film file.'); }
   if (j.format !== 'meeforms-film') throw new Error('That file is not a MeeForms results film file.');
-  if (num(j.version) > 1) throw new Error('This film file is from a newer MeeForms. Update MeeVE and try again.');
+  if (num(j.version) > 1) throw new Error('This film file is from a newer MeeForms. Update MeeCut and try again.');
   const t = (j.theme ?? {}) as Record<string, unknown>;
   const scenes = Array.isArray(j.scenes) ? (j.scenes as FilmScene[]).filter((s) => s && typeof s === 'object') : [];
   if (!scenes.length) throw new Error('The film file has no scenes.');

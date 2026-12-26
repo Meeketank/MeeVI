@@ -1,6 +1,6 @@
 {
-  "name": "MeeVE",
-  "short_name": "MeeVE",
+  "name": "MeeCut",
+  "short_name": "MeeCut",
   "description": "Free video editor and reels maker",
   "start_url": "/",
   "display": "standalone",

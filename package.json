@@ -1,5 +1,5 @@
 {
-  "name": "meeve",
+  "name": "meecut",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -21,6 +21,7 @@
     "@huggingface/transformers": "4.3.2",
     "@imgly/background-removal": "1.7.0",
     "@mediapipe/tasks-vision": "1.4.0",
+    "firebase": "11.10.0",
     "kokoro-js": "1.2.1",
     "mp4-muxer": "5.2.2",
     "webm-muxer": "5.1.4"
