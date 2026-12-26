@@ -1,5 +1,5 @@
 import { store } from '../state';
-import { theme } from './theme';
+import { theme, themeButton } from './theme';
 import { accountButton } from './accountMenu';
 import { h, download, pickFiles } from './dom';
 import { icon } from './icons';
@@ -14,7 +14,7 @@ import { kitFromHash } from '../model/kit';
 import { kitProject } from '../model/kitProject';
 import { ASPECTS, deleteClip, deleteClips, newProject, setAspect, splitClip, duplicateClip, pasteClip, setSize } from '../model/ops';
 import { askSize } from './sizeDialog';
-import { showHome } from './home';
+import { showHome, dropBoot } from './home';
 import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
 
 export function mountApp(root: HTMLElement) {
@@ -37,9 +37,7 @@ export function mountApp(root: HTMLElement) {
   };
   const undo = h('button', { class: 'tbtn', title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, icon('undo', 18));
   const redo = h('button', { class: 'tbtn', title: 'Redo (Ctrl+Shift+Z)', onclick: () => store.redo() }, icon('redo', 18));
-  // one tap flips light and dark; the button shows where a tap goes (sun in dark and midnight, moon in light). Midnight is picked in the account menu.
-  const themeBtn = h('button', { class: 'tbtn', onclick: () => theme.toggle() });
-  theme.on(() => { themeBtn.title = theme.light ? 'Switch to dark mode' : 'Switch to light mode'; themeBtn.setAttribute('aria-label', themeBtn.title); themeBtn.replaceChildren(icon(theme.light ? 'moon' : 'sun', 18)); });
+  const themeBtn = themeButton(); // Midnight is picked in the account menu
   theme.apply();
 
   const projects = async () => {
@@ -119,5 +117,6 @@ export function mountApp(root: HTMLElement) {
   // opened from MeeForms "Start a business": a promo project in the business colours instead of the home screen
   const kit = kitFromHash(location.hash);
   if (kit) { store.setProject(kitProject(kit)); store.tab = 'media'; store.emit(); history.replaceState(null, '', location.pathname + location.search); }
-  else if (!new URLSearchParams(location.search).has('nohome')) showHome(true);
+  else if (!new URLSearchParams(location.search).has('nohome')) { void showHome(true).finally(dropBoot); return; }
+  dropBoot();
 }

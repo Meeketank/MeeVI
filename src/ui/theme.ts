@@ -1,3 +1,5 @@
+import { h } from './dom';
+import { icon } from './icons';
 // Light or dark, and which dark style (Dark or Midnight) the dark side uses. Stored under the old key so saved choices carry over.
 const KEY = 'meeve-theme';
 const saved = localStorage.getItem(KEY);
@@ -10,3 +12,10 @@ export const theme = {
   setDark(d: 'dark' | 'midnight') { dark = d; light = false; apply(); },
   apply, on(f: () => void) { subs.add(f); },
 };
+
+/** The sun and moon button: shows where a tap goes (sun in dark and midnight, moon in light). */
+export function themeButton(): HTMLButtonElement {
+  const b = h('button', { class: 'tbtn', onclick: () => theme.toggle() });
+  const draw = () => { b.title = theme.light ? 'Switch to dark mode' : 'Switch to light mode'; b.setAttribute('aria-label', b.title); b.replaceChildren(icon(theme.light ? 'moon' : 'sun', 18)); };
+  theme.on(draw); draw(); return b;
+}

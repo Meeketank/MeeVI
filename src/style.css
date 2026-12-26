@@ -363,3 +363,4 @@ a.mf-app:hover{background:var(--bg2);border-color:var(--line)}
 .modal{animation:mc-fade .16s ease-out}.modal.out{opacity:0;transition:opacity .16s}.modal .dialog{animation:mc-rise .2s ease-out}.modal.out .dialog{transform:translateY(8px) scale(.98);transition:transform .16s}
 .acct-menu{animation:mc-pop .16s ease-out;transform-origin:top right}
 @media(prefers-reduced-motion:reduce){.modal,.modal .dialog,.acct-menu{animation:none}.modal.out,.modal.out .dialog{transition:none}}
+.home-acct{display:flex;align-items:center;gap:6px}

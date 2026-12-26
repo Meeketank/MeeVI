@@ -9,10 +9,13 @@ import { parseFilm, filmProject } from '../model/film';
 import { THEMES } from '../model/themes';
 import { MEE_APPS, THIS_APP } from '../apps';
 import { accountButton } from './accountMenu';
+import { themeButton } from './theme';
 import { askSize } from './sizeDialog';
 
 let root: HTMLElement | null = null;
 export const homeOpen = () => !!root;
+/** Removes the cover painted by index.html while the editor and start screen were loading. */
+export const dropBoot = () => { const b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 300); } };
 
 const ago = (t: number) => {
   const s = (Date.now() - t) / 1000;
@@ -98,7 +101,7 @@ export async function showHome(splash = false) {
           : h('a', { class: `mf-app ${a.live ? '' : 'soon'}`, href: a.url, target: '_blank', rel: 'noopener', title: a.live ? a.blurb : `${a.blurb}. Not published yet.` }, h('b', {}, a.name, a.live ? ' ↗' : ''), h('small', {}, a.live ? a.blurb : 'Coming soon'))))),
     h('p', { class: 'mf-copy' }, `© ${new Date().getFullYear()} Meeket Tank · MeeApps · `, h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'), ' · ', h('a', { href: '/about' }, 'About')));
 
-  root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'home-acct' }, accountButton()), h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
+  root = h('div', { class: `home ${splash ? 'splash' : ''}` }, h('div', { class: 'home-acct' }, themeButton(), accountButton()), h('div', { class: 'blob a' }), h('div', { class: 'blob b' }), h('div', { class: 'blob c' }),
     h('div', { class: 'home-in' }, hero,
       h('section', {}, h('h3', {}, 'Start with a tool'), h('div', { class: 'quick-grid' }, ...quick)),
       h('section', {}, h('h3', {}, 'Start from a theme'), themes),
@@ -108,7 +111,7 @@ export async function showHome(splash = false) {
         cur.clips.length ? h('button', { class: 'btn primary', onclick: enterEditor }, 'Back to editing') : null),
       footer),
     h('div', { class: 'splash-logo' }, h('img', { src: '/icon.svg', alt: '', width: 96, height: 96 })));
-  document.body.append(root); previews.forEach((f) => void f());
+  document.body.append(root); dropBoot(); previews.forEach((f) => void f());
   if (splash) setTimeout(() => root?.classList.remove('splash'), 900);
   addEventListener('keydown', function esc(e) { if (!root) removeEventListener('keydown', esc); else if (e.key === 'Escape' && cur.clips.length) enterEditor(); });
 }
