@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { icon } from './icons';
 import { theme } from './theme';
 import { MEE_APPS, THIS_APP } from '../apps';
 import { BANNED_MESSAGE, getAccount, onAccount, saveProfile, signOutAccount, skipProfile, startAccount } from '../account';
@@ -43,7 +44,7 @@ export function accountButton(): HTMLElement {
   const draw = () => {
     const s = getAccount();
     if (s.user) { b.className = 'tbtn acct on'; b.replaceChildren(s.user.picture ? h('img', { src: s.user.picture, alt: '', referrerPolicy: 'no-referrer' }) : h('span', {}, initial(s.user.name || s.user.email))); }
-    else { b.className = 'tbtn acct'; b.replaceChildren(h('span', {}, 'Sign in')); }
+    else { b.className = 'tbtn acct'; b.replaceChildren(icon('user', 18), h('span', { class: 'lbl' }, 'Sign in')); }
   };
   let shownBan = false, asked = false;
   onAccount((s) => {
