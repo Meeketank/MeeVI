@@ -4,10 +4,10 @@
 // The Firebase web config is public by design; security comes from sign-in plus the Firestore rules.
 import type { Auth } from 'firebase/auth';
 
-const CONFIG = {
+export const CONFIG = {
   apiKey: 'AIzaSyAYeRywXAaFFZSoK5vzqCne5L1n3x6U-E0', authDomain: 'meeket-in.firebaseapp.com', databaseURL: 'https://meeket-in-default-rtdb.firebaseio.com',
-  projectId: 'meeket-in', storageBucket: 'meeket-in.firebasestorage.app', messagingSenderId: '308875272962', appId: '1:308875272962:web:b1ac7807b1ee408e84d81b',
-}; // measurementId is left out on purpose: MeeCut does not use Firebase Analytics.
+  projectId: 'meeket-in', storageBucket: 'meeket-in.firebasestorage.app', messagingSenderId: '308875272962', appId: '1:308875272962:web:b1ac7807b1ee408e84d81b', measurementId: 'G-D9QT2YJ41J',
+};
 
 export interface AuthUser { uid: string; email: string; name: string; picture: string | null }
 export interface Profile { displayName?: string | null; email?: string | null; phone?: string | null; organization?: string | null; jobTitle?: string | null; banned?: boolean }
