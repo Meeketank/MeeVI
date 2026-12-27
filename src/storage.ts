@@ -48,12 +48,16 @@ export async function exportProjectFile(p: Project): Promise<Blob> {
   return new Blob([len, head, ...parts], { type: 'application/x-meecut' });
 }
 export async function importProjectFile(file: Blob): Promise<Project> {
-  const buf = await file.arrayBuffer(); const n = new DataView(buf).getUint32(0);
+  const buf = await file.arrayBuffer();
+  if (buf.byteLength < 4) throw new Error('This is not a MeeCut project file.');
+  const n = new DataView(buf).getUint32(0);
+  if (n > buf.byteLength - 4 || n > 64 * 1024 * 1024) throw new Error('This is not a MeeCut project file.'); // untrusted header length
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { magic: string; project: Project; sizes: Record<string, number>; types: Record<string, string> };
-  if (!['MEECUT1', 'MEEVE1'].includes(head.magic)) throw new Error('This is not a MeeCut project file.');
+  if (!head || !['MEECUT1', 'MEEVE1'].includes(head.magic) || !Array.isArray(head.project?.media) || typeof head.sizes !== 'object') throw new Error('This is not a MeeCut project file.');
   let off = 4 + n;
   for (const m of head.project.media) {
     const size = head.sizes[m.id]; if (size === undefined) continue;
+    if (!Number.isSafeInteger(size) || size < 0 || off + size > buf.byteLength) throw new Error('This project file is damaged.');
     await putMedia(m.id, new Blob([buf.slice(off, off + size)], { type: head.types[m.id] })); off += size;
   }
   const p = { ...head.project, id: `p_${Date.now().toString(36)}`, updated: Date.now() };
