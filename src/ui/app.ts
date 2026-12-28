@@ -15,6 +15,7 @@ import { kitProject } from '../model/kitProject';
 import { ASPECTS, deleteClip, deleteClips, newProject, setAspect, splitClip, duplicateClip, pasteClip, setSize } from '../model/ops';
 import { askSize } from './sizeDialog';
 import { showHome, dropBoot } from './home';
+import { installContextMenu } from './ctxmenu';
 import { exportProjectFile, importProjectFile, listProjects, listVersions, asVersion, openProject, startAutosave, deleteProject } from '../storage';
 
 export function mountApp(root: HTMLElement) {
@@ -97,6 +98,7 @@ export function mountApp(root: HTMLElement) {
   store.subscribe(() => { syncAspect(); if (!!store.clip !== hadClip) { hadClip = !!store.clip; drawMnav(); } undo.toggleAttribute('disabled', !store.hist.canUndo); redo.toggleAttribute('disabled', !store.hist.canRedo); toast.textContent = store.toast; toast.classList.toggle('show', !!store.toast); name.value = store.project.name; });
   store.emit(); store.draw();
 
+  installContextMenu();
   // drop files anywhere
   addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer?.files.length) store.importFiles(e.dataTransfer.files); });

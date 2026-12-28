@@ -35,11 +35,16 @@ export function buildPreview(): HTMLElement {
   const wrap = h('div', { class: 'stage-wrap' }, stage, empty);
   const time = h('span', { class: 'time' });
 
+  let pz = 1; // preview zoom, 1 to 4; the picture scrolls inside its box when bigger
   const fit = () => {
     const p = store.project, W = wrap.clientWidth - 16, H = wrap.clientHeight - 16; if (W <= 0 || H <= 0) return;
-    const k = Math.min(W / p.w, H / p.h); stage.style.width = `${p.w * k}px`; stage.style.height = `${p.h * k}px`;
+    const k = Math.min(W / p.w, H / p.h) * pz; wrap.style.overflow = pz > 1 ? 'auto' : 'hidden'; stage.style.width = `${p.w * k}px`; stage.style.height = `${p.h * k}px`;
   };
   new ResizeObserver(fit).observe(wrap);
+  const zoomTo = (z: number) => { pz = Math.min(4, Math.max(1, z)); fit(); drawOverlay(); };
+  wrap.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomTo(pz * (e.deltaY < 0 ? 1.1 : 0.91)); } }, { passive: false });
+  let g0 = 1; wrap.addEventListener('gesturestart', () => { g0 = pz; }); wrap.addEventListener('gesturechange', (e) => zoomTo(g0 * (e as unknown as { scale: number }).scale));
+  addEventListener('meecut-fit', () => zoomTo(1));
 
   const drawOverlay = () => {
     const p = store.project, c = store.clip, k = stage.clientWidth / p.w;

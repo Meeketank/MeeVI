@@ -83,10 +83,10 @@ h4:first-child{margin-top:0}
 .chip:hover{border-color:var(--acc);color:var(--text)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .preview{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 30%,var(--bg1),var(--stage) 75%)}
-.stage-wrap{display:grid;place-items:center;min-height:0;min-width:0;overflow:hidden;position:relative}
+.stage-wrap{display:flex;justify-content:center;align-items:center;min-height:0;min-width:0;overflow:hidden;position:relative}
 .stage-empty{position:absolute;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;max-width:240px;color:var(--mute);pointer-events:auto;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);padding:18px;border-radius:14px;border:1px solid var(--line2)}
 .stage-empty b{color:#fff;font-size:15px}
-.stage{position:relative;background:#000;box-shadow:var(--shadow),0 0 0 1px var(--line2);border-radius:4px;touch-action:none}
+.stage{margin:auto;flex:none;position:relative;background:#000;box-shadow:var(--shadow),0 0 0 1px var(--line2);border-radius:4px;touch-action:none}
 .stage canvas{width:100%;height:100%;display:block}
 .overlay{position:absolute;inset:0;pointer-events:none}
 .sel-box{position:absolute;border:1.5px solid var(--acc-hi);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
@@ -364,3 +364,8 @@ a.mf-app:hover{background:var(--bg2);border-color:var(--line)}
 .acct-menu{animation:mc-pop .16s ease-out;transform-origin:top right}
 @media(prefers-reduced-motion:reduce){.modal,.modal .dialog,.acct-menu{animation:none}.modal.out,.modal.out .dialog{transition:none}}
 .home-acct{display:flex;align-items:center;gap:6px}
+
+.ctx{position:fixed;z-index:200;min-width:190px;padding:5px;background:var(--bg1,#fff);border:1px solid var(--line,#cbd5e1);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);display:flex;flex-direction:column;animation:mc-fade .12s ease-out}
+.ctx button{all:unset;box-sizing:border-box;padding:8px 12px;border-radius:7px;font-size:13px;cursor:pointer;color:var(--text,inherit)}
+.ctx button:hover,.ctx button:focus-visible{background:var(--acc,#2563eb);color:#fff}
+.ctx hr{border:0;border-top:1px solid var(--line,#cbd5e1);margin:4px 2px}

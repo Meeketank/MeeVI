@@ -139,6 +139,7 @@ export function buildTimeline(): HTMLElement {
   });
   void unsub;
   scroll.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); store.zoom = Math.min(600, Math.max(10, store.zoom * (e.deltaY < 0 ? 1.15 : 0.87))); store.emit(); } }, { passive: false });
+  let gz0 = 1; scroll.addEventListener('gesturestart', () => { gz0 = store.zoom; }); scroll.addEventListener('gesturechange', (e) => { store.zoom = Math.min(600, Math.max(10, gz0 * (e as unknown as { scale: number }).scale)); store.emit(); });
   render();
   return root;
 }
