@@ -14,9 +14,24 @@ const wrap = <T>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess
 export async function saveProject(p: Project) { const d = await open(); await wrap(d.transaction('projects', 'readwrite').objectStore('projects').put(p)); }
 export async function listProjects(): Promise<Project[]> {
   const d = await open(); const all = await wrap(d.transaction('projects').objectStore('projects').getAll() as IDBRequest<Project[]>);
-  return all.sort((a, b) => b.updated - a.updated);
+  return all.filter((p) => !p.id.startsWith(VER)).sort((a, b) => b.updated - a.updated);
 }
-export async function deleteProject(id: string) { const d = await open(); await wrap(d.transaction('projects', 'readwrite').objectStore('projects').delete(id)); }
+
+// Version history: older copies live in the same store under ids "v:<project>:<time>" (no database upgrade needed), newest 10 kept, one per 3 minutes.
+const VER = 'v:', KEEP = 10, EVERY = 3 * 60_000;
+export async function listVersions(pid: string): Promise<Project[]> {
+  const d = await open(); const all = await wrap(d.transaction('projects').objectStore('projects').getAll() as IDBRequest<Project[]>);
+  return all.filter((p) => p.id.startsWith(`${VER}${pid}:`)).sort((a, b) => b.updated - a.updated);
+}
+async function snapshotVersion(p: Project) {
+  const old = await listVersions(p.id);
+  if (!p.clips.length || (old[0] && Date.now() - old[0].updated < EVERY)) return;
+  await saveProject({ ...p, id: `${VER}${p.id}:${Date.now()}`, updated: Date.now(), thumb: undefined });
+  for (const v of old.slice(KEEP - 1)) await deleteProject(v.id);
+}
+/** Open an older copy as the current project (the media is shared, so nothing is copied). */
+export const asVersion = (v: Project, pid: string): Project => ({ ...v, id: pid, updated: Date.now() });
+export async function deleteProject(id: string) { const d = await open(); await wrap(d.transaction('projects', 'readwrite').objectStore('projects').delete(id)); if (!id.startsWith('v:')) for (const v of await listVersions(id)) await deleteProject(v.id); }
 async function putMedia(id: string, blob: Blob) { const d = await open(); await wrap(d.transaction('media', 'readwrite').objectStore('media').put(blob, id)); }
 async function getMedia(id: string) { const d = await open(); return wrap(d.transaction('media').objectStore('media').get(id) as IDBRequest<Blob | undefined>); }
 
@@ -35,7 +50,7 @@ export async function openProject(p: Project): Promise<string[]> {
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 export function startAutosave(onSaved: () => void) {
-  store.dirty = () => { clearTimeout(timer); timer = setTimeout(async () => { try { await saveProject(store.project); onSaved(); } catch { /* storage full: keep editing */ } }, 800); };
+  store.dirty = () => { clearTimeout(timer); timer = setTimeout(async () => { try { await saveProject(store.project); await snapshotVersion(store.project).catch(() => undefined); onSaved(); } catch { /* storage full: keep editing */ } }, 800); };
   store.persistMedia = (id) => { const f = store.pool.files.get(id); if (f) putMedia(id, f.blob).catch(() => store.say('Not enough browser storage to keep this file for next time.')); };
 }
 

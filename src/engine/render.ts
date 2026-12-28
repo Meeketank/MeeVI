@@ -1,5 +1,5 @@
 import { applyLut } from './lut';
-import type { Clip, Project } from '../model/types';
+import type { Clip, Project, TextStyle } from '../model/types';
 import { clipEnd } from '../model/time';
 import { propAt, sourceTime } from '../model/time';
 import { ILLUSTRATIONS } from '../model/presets';
@@ -169,6 +169,7 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
   let cursor = 0;
   words.forEach((w, i) => {
     const y = top + i * lh;
+    if (s.curve) { drawArc(ctx, w, y, s); return; }
     if (s.stroke && s.strokeW) { ctx.lineWidth = s.strokeW * p.h * 2; ctx.strokeStyle = s.stroke; ctx.lineJoin = 'round'; ctx.strokeText(w, xAnchor, y); }
     if (s.color2) { const gr = ctx.createLinearGradient(0, y - lh / 2, 0, y + lh / 2); gr.addColorStop(0, s.color); gr.addColorStop(1, s.color2); ctx.fillStyle = gr; } else ctx.fillStyle = s.color;
     ctx.fillText(w, xAnchor, y);
@@ -182,6 +183,18 @@ function drawText(ctx: OffscreenCanvasRenderingContext2D, c: Clip, p: Project, l
     }
   });
   ctx.restore();
+}
+/** Draws one line of text bent along an arc: |curve| 1 is a half circle, positive arches up. */
+function drawArc(ctx: OffscreenCanvasRenderingContext2D, line: string, y: number, s: TextStyle) {
+  const k = Math.max(-1, Math.min(1, s.curve ?? 0)), total = ctx.measureText(line).width; if (!total) return;
+  const R = total / (Math.PI * Math.abs(k)), dir = k > 0 ? 1 : -1; let at = 0;
+  ctx.textAlign = 'center';
+  for (const ch of line) {
+    const w = ctx.measureText(ch).width, mid = at + w / 2 - total / 2, ang = mid / R; at += w;
+    ctx.save(); ctx.translate(Math.sin(ang) * R, y + dir * (R - Math.cos(ang) * R)); ctx.rotate(dir * ang);
+    if (s.stroke && s.strokeW) { ctx.lineWidth = s.strokeW * ctx.canvas.height * 2; ctx.strokeStyle = s.stroke; ctx.lineJoin = 'round'; ctx.strokeText(ch, 0, 0); }
+    ctx.fillStyle = s.color; ctx.fillText(ch, 0, 0); ctx.restore();
+  }
 }
 function wrap(ctx: OffscreenCanvasRenderingContext2D, line: string, maxW: number): string[] {
   if (!line) return [''];

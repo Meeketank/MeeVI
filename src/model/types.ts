@@ -24,6 +24,7 @@ export interface Transition { type: string; dur: number; color?: string; soft?: 
 export interface TextStyle {
   text: string; font: string; size: number; color: string; bold: boolean; italic: boolean;
   color2?: string; // second colour: text fades from `color` at the top to this at the bottom
+  curve?: number; // -1..1 bends the text along an arc, positive arches up
   spacing?: number; lineHeight?: number; upper?: boolean; // letter spacing in em, line height multiplier, ALL CAPS
   align: 'left' | 'center' | 'right'; stroke: string; strokeW: number; bg: string;
   shadow: boolean; anim: string; // in/out animation preset name

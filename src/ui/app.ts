@@ -15,7 +15,7 @@ import { kitProject } from '../model/kitProject';
 import { ASPECTS, deleteClip, deleteClips, newProject, setAspect, splitClip, duplicateClip, pasteClip, setSize } from '../model/ops';
 import { askSize } from './sizeDialog';
 import { showHome, dropBoot } from './home';
-import { exportProjectFile, importProjectFile, listProjects, openProject, startAutosave, deleteProject } from '../storage';
+import { exportProjectFile, importProjectFile, listProjects, listVersions, asVersion, openProject, startAutosave, deleteProject } from '../storage';
 
 export function mountApp(root: HTMLElement) {
   const tabs: Tab[] = [...baseTabs, ...extraTabs];
@@ -51,6 +51,15 @@ export function mountApp(root: HTMLElement) {
       ...(list.length ? list.map((p) => h('div', { class: 'proj' }, h('b', {}, p.name), h('small', {}, `${p.media.length} files, ${new Date(p.updated).toLocaleString()}`),
         h('button', { class: 'btn small', onclick: async () => { const miss = await openProject(p); modal.remove(); if (miss.length) store.say(`Missing files: ${miss.join(', ')}`); } }, 'Open'),
         h('button', { class: 'btn small danger', onclick: async (e: Event) => { await deleteProject(p.id); (e.target as HTMLElement).closest('.proj')?.remove(); } }, 'Delete'))) : [h('p', { class: 'hint' }, 'No saved drafts yet.')]),
+      h('button', { class: 'btn', onclick: async () => {
+        const vs = await listVersions(store.project.id);
+        if (!vs.length) { store.say('No earlier versions yet. A copy is kept every few minutes while you edit.'); return; }
+        const m2 = h('div', { class: 'modal', onclick: (e: Event) => { if (e.target === m2) m2.remove(); } }, h('div', { class: 'dialog' }, h('h2', {}, 'Earlier versions'),
+          h('p', { class: 'hint' }, 'Restoring replaces what is on screen. Undo brings it back.'),
+          ...vs.map((v) => h('div', { class: 'proj' }, h('b', {}, new Date(v.updated).toLocaleString()), h('small', {}, `${v.clips.length} clips`), h('button', { class: 'btn small', onclick: () => { store.commit(asVersion(v, store.project.id)); m2.remove(); modal.remove(); } }, 'Restore'))),
+          h('button', { class: 'btn', onclick: () => m2.remove() }, 'Close')));
+        document.body.append(m2);
+      } }, 'Earlier versions of this project'),
       h('button', { class: 'btn', onclick: () => modal.remove() }, 'Close')));
     document.body.append(modal);
   };
