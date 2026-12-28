@@ -14,5 +14,8 @@ export const MEE_APPS: MeeApp[] = [
   { id: 'meebg', name: 'MeeBG', url: 'https://meebg.meeket.in', live: true, blurb: 'Background remover' },
   { id: 'meedwell', name: 'MeeDwell', url: 'https://meedwell.meeket.in', live: true, blurb: 'Home design studio' },
   { id: 'meepic', name: 'MeePic', url: 'https://meepic.meeket.in', live: true, blurb: 'Photo editor' },
+  { id: 'meedoc', name: 'MeeDoc', url: 'https://meedoc.meeket.in', live: true, blurb: 'Documents' },
+  { id: 'meeslide', name: 'MeeSlide', url: 'https://meeslide.meeket.in', live: true, blurb: 'Presentations' },
+  { id: 'meedraw', name: 'MeeDraw', url: 'https://meedraw.meeket.in', live: true, blurb: 'Diagrams and 3D' },
 ];
 export const THIS_APP = 'meecut';
